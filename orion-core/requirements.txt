@@ -17,6 +17,10 @@ fastapi
 uvicorn
 trafilatura
 rich
+pymongo
+
+# tests only: in-memory MongoDB for the mentor tests
+mongomock
 
 # below: only needed for `voice on` in main.py (local CLI use) — not
 # imported by api/server.py, skip these for a deployed/API-only install
