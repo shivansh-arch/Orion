@@ -21,10 +21,14 @@ class OrionClient:
 
         self.model = "openai/gpt-oss-20b"
 
-    def chat(self, messages, temperature=0.7, max_tokens=1000, reasoning_effort=None):
+    def chat(self, messages, temperature=0.7, max_tokens=1000, reasoning_effort=None, response_format=None):
         extra_body = {"include_reasoning": False}
         if reasoning_effort is not None:
             extra_body["reasoning_effort"] = reasoning_effort
+
+        options = {}
+        if response_format is not None:
+            options["response_format"] = response_format
 
         response = self.client.chat.completions.create(
             model=self.model,
@@ -32,6 +36,7 @@ class OrionClient:
             temperature=temperature,
             max_tokens=max_tokens,
             extra_body=extra_body,
+            **options,
         )
 
         content = response.choices[0].message.content
