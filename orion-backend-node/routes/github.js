@@ -6,9 +6,10 @@ const auth = require("../middleware/auth");
 const GithubConnection = require("../model/GithubConnection");
 const OAuthState = require("../model/OAuthState");
 const { buildAuthorizeUrl, exchangeCode, fetchGithubUser } = require("../lib/githubOAuth");
-const { encryptToken } = require("../lib/tokenCrypto");
+const { decryptToken, encryptToken } = require("../lib/tokenCrypto");
 
 const STATE_TTL_MS = 10 * 60 * 1000;
+const CORE_TIMEOUT_MS = 15000;
 const SUCCESS_REDIRECT = "/#/profile";
 const ERROR_REDIRECT = "/#/settings?github=error";
 
@@ -22,7 +23,9 @@ async function purgeSyncedData(userId) {
     );
 }
 
-function createGithubRouter({ config, fetchImpl = fetch }) {
+const passThrough = (req, res, next) => next();
+
+function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, syncLimiter = passThrough }) {
     const router = express.Router();
 
     router.use((req, res, next) => {
@@ -104,10 +107,49 @@ function createGithubRouter({ config, fetchImpl = fetch }) {
     router.get("/status", auth, async (req, res) => {
         try {
             const conn = await GithubConnection.findOne({ userId: req.user.id }).lean();
-            res.json(conn ? { connected: true, login: conn.login } : { connected: false });
+            if (!conn) {
+                return res.json({ connected: false });
+            }
+            const db = mongoose.connection.db;
+            const mine = { userId: req.user.id.toString() };
+            const [sync, profile] = await Promise.all([
+                db.collection("github_syncs").findOne(mine, { projection: { _id: 0 } }),
+                db.collection("developer_profiles").findOne(mine, { projection: { _id: 0 } }),
+            ]);
+            res.json({ connected: true, login: conn.login, sync, profile });
         } catch (err) {
             console.error(`github status failed user=${req.user.id} reason=${err.message}`);
             res.status(500).json({ error: "Internal server error." });
+        }
+    });
+
+    // Hands the decrypted token to the Python core for this one sync; it never stores it.
+    router.post("/sync", auth, syncLimiter, async (req, res) => {
+        try {
+            const conn = await GithubConnection.findOne({ userId: req.user.id }).lean();
+            if (!conn) {
+                return res.status(400).json({ error: "Connect GitHub first." });
+            }
+
+            const response = await fetchImpl(`${coreUrl}/mentor/sync`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Orion-Internal-Key": internalKey },
+                body: JSON.stringify({
+                    userId: req.user.id.toString(),
+                    githubToken: decryptToken(conn.tokenEncrypted, config.tokenKey),
+                    githubLogin: conn.login,
+                }),
+                signal: AbortSignal.timeout(CORE_TIMEOUT_MS),
+            });
+
+            if (response.status === 202 || response.status === 409) {
+                return res.status(response.status).json(await response.json());
+            }
+            console.error(`github sync start failed user=${req.user.id} core_status=${response.status}`);
+            res.status(502).json({ error: "Could not start the sync. Please try again." });
+        } catch (err) {
+            console.error(`github sync start failed user=${req.user.id} reason=${err.name}`);
+            res.status(502).json({ error: "Could not start the sync. Please try again." });
         }
     });
 

@@ -1,8 +1,18 @@
 import os
 
-from pymongo import MongoClient
+from pymongo import ASCENDING, MongoClient
 
 _client = None
+
+
+def ensure_indexes(db):
+    """Unique keys make re-syncs upsert instead of duplicating, and make claim_sync race-safe."""
+    db.github_syncs.create_index([("userId", ASCENDING)], unique=True)
+    db.github_repos.create_index([("userId", ASCENDING), ("fullName", ASCENDING)], unique=True)
+    db.github_commits.create_index([("userId", ASCENDING), ("sha", ASCENDING)], unique=True)
+    db.github_commits.create_index([("userId", ASCENDING), ("repo", ASCENDING), ("date", ASCENDING)])
+    db.developer_profiles.create_index([("userId", ASCENDING)], unique=True)
+    db.mentor_sessions.create_index([("userId", ASCENDING)])
 
 
 def get_db():

@@ -7,6 +7,8 @@ used for this run only and is never written anywhere.
 import logging
 from datetime import datetime, timedelta, timezone
 
+from pymongo.errors import DuplicateKeyError
+
 from .github_client import GitHubAuthError, GitHubClient, RateLimitLow
 
 log = logging.getLogger(__name__)
@@ -37,6 +39,24 @@ def is_syncing(db, user_id):
         started = started.replace(tzinfo=timezone.utc)
     # A sync that crashed without finishing must not block the user forever.
     return _now() - started < STALE_SYNC
+
+
+def claim_sync(db, user_id):
+    """Atomically mark a sync as started. False if one is already running.
+
+    Two quick clicks must not both pass a check-then-start, so the check and
+    the write are one database operation (plus a unique index on userId).
+    """
+    now = _now()
+    starting = {"status": "syncing", "startedAt": now, "message": None, "repos": 0, "commits": 0}
+    free = {"userId": user_id, "$or": [{"status": {"$ne": "syncing"}}, {"startedAt": {"$lt": now - STALE_SYNC}}]}
+    if db.github_syncs.update_one(free, {"$set": starting}).matched_count:
+        return True
+    try:
+        db.github_syncs.insert_one({"userId": user_id, **starting})
+        return True
+    except DuplicateKeyError:
+        return False
 
 
 def _forget_repos_not_in(db, user_id, current_names):
@@ -110,12 +130,23 @@ def run_sync(db, user_id, token, login, client_factory=GitHubClient, build_profi
         update["lastCompleteAt"] = _iso(started)
     elif status == "partial":
         update["lastCompleteAt"] = None
+
+    rebuild = build_profile is not None and status in ("done", "partial")
+    if rebuild:
+        # Before the sync reports done, so the page never takes the old profile
+        # for the new one. The old facts and judgement stay visible meanwhile.
+        db.developer_profiles.update_one(
+            {"userId": user_id},
+            {"$set": {"status": "building", "buildStartedAt": _now()}},
+            upsert=True,
+        )
     db.github_syncs.update_one({"userId": user_id}, {"$set": update})
 
-    if build_profile and status in ("done", "partial"):
+    if rebuild:
         try:
             build_profile(db, user_id)
         except Exception as exc:
             log.error("profile build failed user=%s error=%s", user_id, type(exc).__name__)
+            db.developer_profiles.update_one({"userId": user_id}, {"$set": {"status": "failed"}})
 
     return db.github_syncs.find_one({"userId": user_id}, {"_id": 0})

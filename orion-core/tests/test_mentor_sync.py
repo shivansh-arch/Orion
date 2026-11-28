@@ -1,10 +1,12 @@
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 import mongomock
 
+from src.mentor.db import ensure_indexes
 from src.mentor.github_client import GitHubAuthError, RateLimitLow
-from src.mentor.sync import is_syncing, run_sync
+from src.mentor.sync import claim_sync, is_syncing, run_sync
 
 USER = "user-1"
 OTHER = "user-2"
@@ -140,6 +142,49 @@ class SyncTests(unittest.TestCase):
         status = self.sync(FakeGitHub([repo("orion")], {}), build_profile=broken)
         self.assertEqual(status["status"], "done")
 
+    def test_a_crashed_profile_build_is_marked_failed_not_left_building(self):
+        self.db.developer_profiles.insert_one({"userId": USER, "status": "ready", "judgement": {"topSkills": ["Go"]}})
+        def broken(db, user_id):
+            raise RuntimeError("db hiccup")
+        self.sync(FakeGitHub([repo("orion")], {}), build_profile=broken)
+
+        profile = self.db.developer_profiles.find_one({"userId": USER})
+        self.assertEqual(profile["status"], "failed")
+        self.assertEqual(profile["judgement"], {"topSkills": ["Go"]})
+
+    def test_profile_is_marked_building_before_the_sync_reports_done(self):
+        profile_status_when_done = []
+        real_update_one = mongomock.collection.Collection.update_one
+
+        def spy(collection, query, update, *args, **kwargs):
+            if collection.name == "github_syncs" and update.get("$set", {}).get("status") == "done":
+                profile = self.db.developer_profiles.find_one({"userId": USER}) or {}
+                profile_status_when_done.append(profile.get("status"))
+            return real_update_one(collection, query, update, *args, **kwargs)
+
+        with mock.patch.object(mongomock.collection.Collection, "update_one", spy):
+            self.sync(FakeGitHub([repo("orion")], {}), build_profile=lambda db, user_id: None)
+        self.assertEqual(profile_status_when_done, ["building"])
+
+    def test_while_building_the_old_profile_is_kept_and_the_start_time_recorded(self):
+        self.db.developer_profiles.insert_one({"userId": USER, "status": "ready", "judgement": {"topSkills": ["Go"]}})
+        seen = {}
+        def build_profile(db, user_id):
+            seen.update(db.developer_profiles.find_one({"userId": user_id}, {"_id": 0}))
+
+        self.sync(FakeGitHub([repo("orion")], {}), build_profile=build_profile)
+        self.assertEqual(seen["status"], "building")
+        self.assertEqual(seen["judgement"], {"topSkills": ["Go"]})
+        self.assertIsInstance(seen["buildStartedAt"], datetime)
+
+    def test_a_failed_sync_or_no_builder_leaves_the_profile_alone(self):
+        self.db.developer_profiles.insert_one({"userId": USER, "status": "ready"})
+        self.sync(FakeGitHub([], {}, fail_on="repos", fail_with=GitHubAuthError("x")), build_profile=lambda db, user_id: None)
+        self.assertEqual(self.db.developer_profiles.find_one({"userId": USER})["status"], "ready")
+
+        self.sync(FakeGitHub([repo("orion")], {}))
+        self.assertEqual(self.db.developer_profiles.find_one({"userId": USER})["status"], "ready")
+
     def test_users_data_stays_separate(self):
         run_sync(self.db, OTHER, "t2", "bob", client_factory=lambda t: FakeGitHub([repo("bobs")], {"alice/bobs": [commit("z")]}))
         self.sync(FakeGitHub([repo("orion")], {"alice/orion": [commit("a")]}))
@@ -164,6 +209,31 @@ class IsSyncingTests(unittest.TestCase):
         old = datetime.now(timezone.utc) - timedelta(minutes=31)
         self.db.github_syncs.insert_one({"userId": USER, "status": "syncing", "startedAt": old})
         self.assertFalse(is_syncing(self.db, USER))
+
+
+class ClaimSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.db = mongomock.MongoClient().db
+        ensure_indexes(self.db)
+
+    def test_first_claim_wins_and_second_loses(self):
+        self.assertTrue(claim_sync(self.db, USER))
+        self.assertFalse(claim_sync(self.db, USER))
+        self.assertEqual(self.db.github_syncs.count_documents({"userId": USER}), 1)
+        self.assertTrue(is_syncing(self.db, USER))
+
+    def test_claim_works_again_after_a_finished_sync(self):
+        self.db.github_syncs.insert_one({"userId": USER, "status": "done", "startedAt": datetime.now(timezone.utc)})
+        self.assertTrue(claim_sync(self.db, USER))
+
+    def test_claim_takes_over_a_stuck_sync(self):
+        old = datetime.now(timezone.utc) - timedelta(minutes=31)
+        self.db.github_syncs.insert_one({"userId": USER, "status": "syncing", "startedAt": old})
+        self.assertTrue(claim_sync(self.db, USER))
+
+    def test_claims_are_per_user(self):
+        self.assertTrue(claim_sync(self.db, USER))
+        self.assertTrue(claim_sync(self.db, OTHER))
 
 
 if __name__ == "__main__":

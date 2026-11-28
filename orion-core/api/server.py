@@ -3,12 +3,16 @@ import os
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from src.client import OrionClient
 from src.agents.orchestrator import Orchestrator
 from src.memory import build_memory
+from src.mentor.db import ensure_indexes, get_db
+from src.mentor.profile import build_profile
+from src.mentor.sync import claim_sync, run_sync
 
 load_dotenv()
 
@@ -32,6 +36,13 @@ class QueryRequest(BaseModel):
     history: list[HistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_MESSAGES)
 
 
+class SyncRequest(BaseModel):
+    userId: str = Field(min_length=1, max_length=64)
+    # Used for this sync only; never stored by the Python side.
+    githubToken: str = Field(min_length=1, max_length=255)
+    githubLogin: str = Field(min_length=1, max_length=39)
+
+
 def require_internal_key(x_orion_internal_key: str = Header(default="")):
     if not hmac.compare_digest(x_orion_internal_key.encode(), INTERNAL_KEY.encode()):
         raise HTTPException(status_code=401, detail="Unauthorized.")
@@ -44,6 +55,18 @@ app = FastAPI(
 
 client = OrionClient()
 orchestrator = Orchestrator(client)
+
+_indexes_ready = False
+
+
+def mentor_db():
+    """The shared database, with the mentor indexes created on first use."""
+    global _indexes_ready
+    db = get_db()
+    if not _indexes_ready:
+        ensure_indexes(db)
+        _indexes_ready = True
+    return db
 
 
 @app.get("/")
@@ -80,3 +103,20 @@ def run_agent(request: QueryRequest):
     return {
         "response": result
     }
+
+
+@app.post("/mentor/sync", dependencies=[Depends(require_internal_key)])
+def start_sync(request: SyncRequest, background_tasks: BackgroundTasks):
+    db = mentor_db()
+    if not claim_sync(db, request.userId):
+        return JSONResponse(status_code=409, content={"error": "A sync is already running."})
+
+    background_tasks.add_task(
+        run_sync,
+        db,
+        request.userId,
+        request.githubToken,
+        request.githubLogin,
+        build_profile=lambda database, user_id: build_profile(database, user_id, llm=client),
+    )
+    return JSONResponse(status_code=202, content={"status": "syncing"})

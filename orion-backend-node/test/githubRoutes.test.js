@@ -26,7 +26,16 @@ const tokenFor = (id) => jwt.sign({ id: id.toString(), email: "x@orion.local" },
 
 // Fake GitHub: each code maps to the GitHub user it logs in as.
 const githubUsers = { "code-a": { id: 101, login: "alice" }, "code-a2": { id: 102, login: "alice-alt" } };
+const CORE = "http://core.test";
+const INTERNAL_KEY = "internal-test-key";
+const coreCalls = [];
+let coreReply = { status: 202, body: { status: "syncing" } };
+
 async function fakeGithub(url, options = {}) {
+    if (url === `${CORE}/mentor/sync`) {
+        coreCalls.push({ headers: options.headers, body: JSON.parse(options.body) });
+        return { ok: coreReply.status < 300, status: coreReply.status, json: async () => coreReply.body };
+    }
     if (url === "https://github.com/login/oauth/access_token") {
         const { code } = JSON.parse(options.body);
         const body = githubUsers[code] ? { access_token: `tok-${code}` } : { error: "bad_verification_code" };
@@ -45,7 +54,7 @@ let base;
 function startApp(routerConfig) {
     const app = express();
     app.use(express.json());
-    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub }));
+    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub, coreUrl: CORE, internalKey: INTERNAL_KEY }));
     return new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -79,6 +88,8 @@ test.beforeEach(async () => {
     await mongoose.connection.dropDatabase();
     await GithubConnection.syncIndexes();
     await OAuthState.syncIndexes();
+    coreCalls.length = 0;
+    coreReply = { status: 202, body: { status: "syncing" } };
 });
 
 test("every route answers 503 when GitHub is not configured", async () => {
@@ -193,8 +204,62 @@ test("reconnecting with a different GitHub account clears the old account's data
     assert.equal(await countPythonData(userA), 0);
 });
 
-test("status reports whether the user is connected", async () => {
+test("status reports the connection, sync progress and profile for that user only", async () => {
     assert.deepEqual(await (await call("GET", "/github/status", { user: userA })).json(), { connected: false });
+
     await connectAs(userA, "code-a");
-    assert.deepEqual(await (await call("GET", "/github/status", { user: userA })).json(), { connected: true, login: "alice" });
+    const db = mongoose.connection.db;
+    await db.collection("github_syncs").insertMany([
+        { userId: userA.toString(), status: "done", repos: 3, commits: 40 },
+        { userId: userB.toString(), status: "error", repos: 0, commits: 0 },
+    ]);
+    await db.collection("developer_profiles").insertOne({ userId: userA.toString(), status: "ready", facts: { repoCount: 3 } });
+
+    const status = await (await call("GET", "/github/status", { user: userA })).json();
+    assert.equal(status.connected, true);
+    assert.equal(status.login, "alice");
+    assert.deepEqual(status.sync, { userId: userA.toString(), status: "done", repos: 3, commits: 40 });
+    assert.equal(status.profile.status, "ready");
+    assert.equal(status.profile._id, undefined);
+    assert.ok(!JSON.stringify(status).includes("tokenEncrypted"));
+});
+
+test("status before any sync has null sync and profile", async () => {
+    await connectAs(userA, "code-a");
+    const status = await (await call("GET", "/github/status", { user: userA })).json();
+    assert.deepEqual(status, { connected: true, login: "alice", sync: null, profile: null });
+});
+
+test("sync without a connection is refused", async () => {
+    const res = await call("POST", "/github/sync", { user: userA });
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: "Connect GitHub first." });
+    assert.equal(coreCalls.length, 0);
+});
+
+test("sync sends the decrypted token, login and user id to the core with the internal key", async () => {
+    await connectAs(userA, "code-a");
+    const res = await call("POST", "/github/sync", { user: userA });
+
+    assert.equal(res.status, 202);
+    assert.deepEqual(await res.json(), { status: "syncing" });
+    assert.equal(coreCalls.length, 1);
+    assert.equal(coreCalls[0].headers["X-Orion-Internal-Key"], INTERNAL_KEY);
+    assert.deepEqual(coreCalls[0].body, { userId: userA.toString(), githubToken: "tok-code-a", githubLogin: "alice" });
+});
+
+test("a sync already running is passed through as 409", async () => {
+    await connectAs(userA, "code-a");
+    coreReply = { status: 409, body: { error: "A sync is already running." } };
+    const res = await call("POST", "/github/sync", { user: userA });
+    assert.equal(res.status, 409);
+    assert.deepEqual(await res.json(), { error: "A sync is already running." });
+});
+
+test("an unreachable or failing core answers 502", async () => {
+    await connectAs(userA, "code-a");
+    coreReply = { status: 500, body: { detail: "boom" } };
+    const res = await call("POST", "/github/sync", { user: userA });
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { error: "Could not start the sync. Please try again." });
 });

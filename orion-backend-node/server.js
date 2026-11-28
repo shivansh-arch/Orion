@@ -73,7 +73,13 @@ if (!github) {
     console.log("GitHub is not configured: /github routes are disabled.");
 }
 app.use("/github/connect", limiter({ windowMs: FIFTEEN_MINUTES, limit: 10 }));
-app.use("/github", createGithubRouter({ config: github }));
+app.use("/github", createGithubRouter({
+    config: github,
+    coreUrl: process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000",
+    internalKey: process.env.ORION_INTERNAL_KEY,
+    // A full sync costs ~140 GitHub requests and an LLM call: 3 per 15 minutes per user.
+    syncLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 3, keyGenerator: (req) => req.user.id }),
+}));
 
 // ---------- Protected Chat Route ----------
 const ORION_BACKEND_URL = process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000";
