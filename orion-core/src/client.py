@@ -45,14 +45,25 @@ class OrionClient:
 
         return content
 
-    def chat_with_tools(self, messages, tools, temperature=0.7, max_tokens=1000):
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            tools=tools,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            extra_body={"include_reasoning": False},
-        )
+    def chat_with_tools(self, messages, tools, temperature=0.7, max_tokens=1000, reasoning_effort=None):
+        extra_body = {"include_reasoning": False}
+        if reasoning_effort is not None:
+            extra_body["reasoning_effort"] = reasoning_effort
 
-        return response.choices[0].message
+        def ask(budget):
+            return self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                tools=tools,
+                temperature=temperature,
+                max_tokens=budget,
+                extra_body=extra_body,
+            ).choices[0]
+
+        choice = ask(max_tokens)
+        # Hidden reasoning counts against max_tokens: when it uses the whole
+        # budget the model stops before writing anything. Try once with double.
+        if choice.finish_reason == "length" and not choice.message.tool_calls and not choice.message.content:
+            choice = ask(max_tokens * 2)
+
+        return choice.message

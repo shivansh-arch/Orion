@@ -2,6 +2,7 @@ import * as api from '../api.js';
 import { getUserEmail, logout } from '../auth.js';
 import { navigate } from '../router.js';
 import { renderMarkdown } from '../utils/markdown.js';
+import { pickAnswer } from '../utils/answer.js';
 
 let currentConversationId = null;
 let conversations = [];
@@ -236,9 +237,7 @@ export function init() {
         appendMessage('assistant', 'Error: ' + data.error);
       } else {
         const responseObj = data.response || data;
-        const answer = responseObj.answer || responseObj.response ||
-          (typeof responseObj === 'string' ? responseObj : JSON.stringify(responseObj));
-        appendMessage('assistant', answer);
+        appendMessage('assistant', pickAnswer(data));
         updateReasoningPanel(responseObj);
 
         if (data.conversationId && data.conversationId !== currentConversationId) {

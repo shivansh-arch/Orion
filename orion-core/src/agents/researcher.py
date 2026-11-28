@@ -1,5 +1,6 @@
 import json
 
+from src.agents.answers import final_answer
 from src.tools.search import search
 from src.tools.web import fetch_webpage
 
@@ -70,7 +71,8 @@ class ResearcherAgent:
                 messages=memory.get_messages(),
                 tools=self.tools_schemas,
                 temperature=0,
-                max_tokens=800
+                max_tokens=800,
+                reasoning_effort="low",
             )
 
             # ----------------------------
@@ -78,15 +80,17 @@ class ResearcherAgent:
             # ----------------------------
             if not msg.tool_calls:
 
+                answer = final_answer(msg.content)
+
                 if verbose:
-                    print(f"Assistant: {msg.content}")
+                    print(f"Assistant: {answer}")
 
-                memory.add("assistant", msg.content)
+                memory.add("assistant", answer)
 
-                activity.append("Generated final answer")
+                activity.append("Generated final answer" if answer is msg.content else "No answer generated")
 
                 return {
-                    "answer": msg.content,
+                    "answer": answer,
                     "iterations": i + 1,
                     "activity": activity,
                     "tools_used": tools_used,
