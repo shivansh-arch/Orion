@@ -32,6 +32,8 @@ The Node API is the only thing a client talks to. It authenticates the request, 
 - Stateless agent design for safe multi-user, concurrent use
 - Conversation memory with automatic summarization
 - Persisted, authenticated multi-user chat (JWT + MongoDB)
+- GitHub OAuth with an encrypted, per-user token (AES-256-GCM)
+- An LLM-written developer profile and a next-project mentor, grounded in the user's real repos
 
 ## Tech stack
 
@@ -50,23 +52,24 @@ The Node API is the only thing a client talks to. It authenticates the request, 
 
 **Frontend — `orion-frontend/`**
 - Vanilla JavaScript single-page app with hash routing, served by Vite
-- Pages: landing, login/signup, chat, agents, settings
-- The Vite dev server proxies `/auth`, `/chat` and `/conversations` to the Node API — it never calls the Python service directly
+- Pages: landing, login/signup, chat, agents, settings, My Profile
+- The Vite dev server proxies `/auth`, `/chat`, `/conversations`, `/github` and `/mentor` to the Node API — it never calls the Python service directly
 
 ## Project structure
 
 ```
 Orion/
 ├── orion-core/                 # Python AI engine
-│   ├── api/server.py           # FastAPI wrapper — GET /, POST /agent/run
+│   ├── api/server.py           # FastAPI — /agent/run, /mentor/sync, /mentor/sessions/*
 │   ├── src/
 │   │   ├── agents/             # orchestrator, researcher, coder
+│   │   ├── mentor/             # GitHub sync, developer profile, mentor sessions
 │   │   ├── tools/              # search, webpage fetch, code runner, calculator
-│   │   ├── content_agent/      # experimental: GitHub activity → social post drafts (WIP)
+│   │   ├── content_agent/      # experimental CLI: GitHub activity → social post drafts
 │   │   ├── client.py           # LLM client (Groq, OpenAI-compatible)
 │   │   ├── memory.py           # conversation memory + summarization
 │   │   └── planner.py          # multi-step plan → execute
-│   ├── tests/                  # unit tests (content_agent collector)
+│   ├── tests/                  # pytest suite (agents, mentor, API)
 │   ├── main.py                 # CLI, with optional voice I/O
 │   ├── app.py                  # Streamlit UI (legacy — see Known Limitations)
 │   └── requirements.txt
@@ -74,7 +77,11 @@ Orion/
 │   ├── server.js               # entry point — mounts /auth, defines /chat and /conversations
 │   ├── middleware/auth.js      # JWT verification
 │   ├── routes/auto.js          # POST /auth/signup, POST /auth/login
-│   └── model/                  # User, Conversation, Message (Mongoose)
+│   ├── routes/github.js        # GitHub connect, callback, status, sync, disconnect
+│   ├── routes/mentor.js        # mentor sessions, forwarded to the Python API
+│   ├── lib/                    # GitHub OAuth helpers, token encryption
+│   ├── model/                  # User, Conversation, Message, GithubConnection, OAuthState
+│   └── test/                   # node --test suite
 ├── orion-frontend/             # Vite web client
 │   ├── index.html
 │   ├── vite.config.js          # dev server + proxy to the Node API
@@ -93,6 +100,14 @@ Orion/
 | GET | `/conversations` | JWT | List your conversations |
 | GET | `/conversations/:id/messages` | JWT | Load a conversation's messages |
 | DELETE | `/conversations/:id` | JWT | Delete a conversation |
+| POST | `/github/connect` | JWT | Get the GitHub authorize URL |
+| GET | `/github/callback` | OAuth `state` | GitHub sends the user back here |
+| GET | `/github/status` | JWT | Connection, sync progress and profile |
+| POST | `/github/sync` | JWT | Start a sync of the user's public GitHub history |
+| DELETE | `/github/connection` | JWT | Disconnect and delete all synced data |
+| POST | `/mentor/sessions` | JWT | Start a mentor session (first question) |
+| POST | `/mentor/sessions/:id/answer` | JWT | Answer a question; returns the next one or 3 suggestions |
+| POST | `/mentor/sessions/:id/revise` | JWT | Ask for changed suggestions (3 per session) |
 
 ## Getting started
 
@@ -106,11 +121,12 @@ Create `orion-core/.env`:
 GROQ_API_KEY=your-groq-key
 EXA_API_KEY=your-exa-key
 ORION_INTERNAL_KEY=same-random-string-as-in-the-node-env
+MONGO_URI=same-value-as-in-the-node-env
 # only needed for the experimental content_agent:
 GITHUB_TOKEN=your-github-token
 ```
 
-`GROQ_API_KEY` and `EXA_API_KEY` are required — the search tool reads `EXA_API_KEY` at import time, so the API fails to start without it. Get a Groq key at [console.groq.com](https://console.groq.com) and an Exa key at [exa.ai](https://exa.ai).
+`MONGO_URI` is used by the GitHub sync, the profile and the mentor; use the same database as the Node API. `GROQ_API_KEY` and `EXA_API_KEY` are required — the search tool reads `EXA_API_KEY` at import time, so the API fails to start without it. Get a Groq key at [console.groq.com](https://console.groq.com) and an Exa key at [exa.ai](https://exa.ai).
 
 Create `orion-backend-node/.env`:
 
@@ -120,11 +136,25 @@ JWT_SECRET=any-long-random-string
 PORT=5000
 ORION_BACKEND_URL=http://127.0.0.1:8000
 ORION_INTERNAL_KEY=same-random-string-as-in-the-core-env
+# GitHub connect (optional: without the first three, /github answers 503 and the rest works):
+GITHUB_CLIENT_ID=from-your-github-oauth-app
+GITHUB_CLIENT_SECRET=from-your-github-oauth-app
+GITHUB_TOKEN_KEY=32-random-bytes-in-base64
+GITHUB_REDIRECT_URI=http://localhost:5173/github/callback
 ```
 
 `ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. The server refuses to start without `MONGO_URI`, `JWT_SECRET` and `ORION_INTERNAL_KEY`.
 
 `ORION_INTERNAL_KEY` is a shared secret: Node sends it with every request and the Python API rejects calls without it, so nobody can skip Node's login by calling the Python API directly. Use the same value in both files — generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+
+### GitHub connect (for My Profile and the mentor)
+
+1. On GitHub: **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. **Homepage URL:** `http://localhost:5173`. **Authorization callback URL:** `http://localhost:5173/github/callback`. It must match `GITHUB_REDIRECT_URI`; change both when you deploy.
+3. Copy the **Client ID**, generate a **client secret**, and put both in `orion-backend-node/.env`. Never commit them.
+4. Create the token encryption key with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` and set it as `GITHUB_TOKEN_KEY`. Changing it later makes stored tokens unreadable, so users would have to reconnect.
+
+Orion asks GitHub for **no scopes**, so it can only read what is already public. Any GitHub user can authorize the app; each Orion user connects their own account.
 
 ### Option A — Docker Compose
 
@@ -146,7 +176,7 @@ python -m venv venv
 venv\Scripts\activate        # Windows
 # source venv/bin/activate   # macOS/Linux
 pip install -r requirements.txt
-uvicorn api.server:app --reload --port 8000
+uvicorn api.server:app --reload --port 8000   # if 8000 is taken, pick another port and set ORION_BACKEND_URL to match
 ```
 
 **2. Node API (`orion-backend-node/`)**
@@ -170,29 +200,31 @@ Open http://localhost:5173, sign up, and start chatting. To test the API without
 ### Running tests
 
 ```bash
-cd orion-core
-python -m unittest discover tests
+cd orion-core && python -m pytest tests     # Python: agents, mentor, API
+cd orion-backend-node && npm test           # Node: auth, GitHub and mentor routes (needs MongoDB running)
+cd orion-frontend && npm test               # Frontend: escaping and page helpers
 ```
 
-## Content agent (experimental)
+## Developer Mentor
 
-`orion-core/src/content_agent/` is a work-in-progress CLI that turns your recent GitHub activity into a draft social post. It collects events from an allowlist of repos, asks you a few follow-up questions, writes a draft, checks it for unsupported claims, and lets you revise it.
+Connect GitHub in **Settings**, then open **My Profile**:
 
-```bash
-cd orion-core
-python -m src.content_agent.cli activity   # list recent activity
-python -m src.content_agent.cli            # interactive post flow
-```
+1. **Sync:** Orion reads your public, non-fork repos (up to 100) and their commits (up to 500 per repo) into MongoDB. It runs in the background and the page shows progress. Re-syncs only fetch what changed.
+2. **Developer Profile:** facts counted by code (languages, activity, most active repos) plus an LLM judgement: top skills, strengths, gaps and notable repos. Only repo names that really exist are kept.
+3. **Suggest my next project:** the mentor asks up to 4 questions, then suggests 3 projects. Each one cites at least one of your real repos and comes with 3 first steps. You can ask for changes 3 times per session.
 
-It needs `GROQ_API_KEY` and `GITHUB_TOKEN` in `orion-core/.env`. It isn't connected to the API or the web client yet, and approved posts aren't saved or published anywhere.
+Security: the GitHub token is encrypted at rest, never reaches the browser, and is never stored by the Python service. Repo text is treated as untrusted data in prompts. All AI text is shown through a sanitising markdown renderer, and everything else is escaped. Disconnecting deletes all of that user's synced data.
+
+The older content agent (`orion-core/src/content_agent/`, GitHub activity → social post drafts) is still a local CLI only (`python -m src.content_agent.cli`) and is not exposed through the web API.
 
 ## Known limitations & roadmap
 
 - **The Streamlit UI (`app.py`) is currently broken.** It calls an `Orchestrator.run()` method that no longer exists after the routing refactor. Use the CLI (`main.py`), the web client, or the API directly until it's reconnected to the `route → memory → run_route` flow.
-- **The code-execution tool isn't sandboxed.** `run_python_code` runs on the host process with no OS-level isolation, resource limits, or network restriction. Don't expose `/agent/run` publicly without adding real isolation first.
+- **Code execution needs Docker.** `run_python_code` runs in a locked-down container (`ORION_SANDBOX=docker`, the default) and refuses to run without Docker. Hosts without Docker, such as most free tiers, need it switched off.
 - **The frontend only runs through the Vite dev server.** API calls rely on its proxy, so a static `vite build` needs a reverse proxy (or a configurable API base URL) in front of it.
-- **Test coverage is minimal.** Only the content agent's collector has unit tests; the agents, API and Node backend have none.
-- **Next up:** finish the content agent → RAG + a fine-tuned model (v3) → a standalone agent-debugger/tracer tool for observability.
+- **The login token lives in `localStorage`.** The planned fix is an httpOnly cookie plus a Content-Security-Policy.
+- **One shared Groq key.** The free tier allows about 8,000 tokens per minute for everyone together; the plan is for each user to bring their own key.
+- **Next up:** secure sessions + Google/GitHub sign-in, then deployment on Render with bring-your-own-key.
 
 ## Learn more
 
