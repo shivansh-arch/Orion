@@ -89,6 +89,16 @@ test("login sets the cookie and /auth/me returns the user", async () => {
     const user = await me.json();
     assert.equal(user.email, EMAIL);
     assert.equal(user.id, body.user.id);
+    assert.equal(user.hasPassword, true);
+    assert.deepEqual(user.identities, []);
+});
+
+test("password login on an account without a password is 401, never 500", async () => {
+    await User.create({ email: EMAIL });
+    const res = await call("POST", "/auth/login", { body: { email: EMAIL, password: PASSWORD } });
+    assert.equal(res.status, 401);
+    assert.deepEqual(await res.json(), { error: "Invalid email or password." });
+    assert.equal(sessionCookie(res), null);
 });
 
 test("wrong password is 401 Invalid email or password and sets no cookie", async () => {

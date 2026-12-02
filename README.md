@@ -79,9 +79,10 @@ Orion/
 │   ├── server.js               # entry point — mounts /auth, defines /chat and /conversations
 │   ├── middleware/auth.js      # JWT verification
 │   ├── routes/auto.js          # /auth/signup, /auth/login, /auth/me, /auth/logout
+│   ├── routes/signIn.js        # Google / GitHub sign-in (start, callback)
 │   ├── routes/github.js        # GitHub connect, callback, status, sync, disconnect
 │   ├── routes/mentor.js        # mentor sessions, forwarded to the Python API
-│   ├── lib/                    # GitHub OAuth helpers, token encryption
+│   ├── lib/                    # GitHub OAuth helpers, sign-in providers (PKCE), token encryption
 │   ├── model/                  # User, Conversation, Message, GithubConnection, OAuthState
 │   └── test/                   # node --test suite
 ├── orion-frontend/             # Vite web client
@@ -98,7 +99,10 @@ Orion/
 |---|---|---|---|
 | POST | `/auth/signup` | — | Create an account and log in |
 | POST | `/auth/login` | — | Log in: sets the httpOnly `orion_session` cookie |
-| GET | `/auth/me` | Cookie | Who is logged in |
+| GET | `/auth/me` | Cookie | Who is logged in, whether they have a password, and their linked sign-in providers |
+| GET | `/auth/providers` | — | Which sign-in providers are configured |
+| GET | `/auth/:provider/start` | — | Start "Continue with Google / GitHub" (redirects to the provider) |
+| GET | `/auth/:provider/callback` | — | Provider redirects back here; signs in or creates the account |
 | POST | `/auth/logout` | Cookie | Log out everywhere (revokes every copy of the session) |
 | POST | `/chat` | Cookie | Send a message (creates or continues a conversation) |
 | GET | `/conversations` | Cookie | List your conversations |
@@ -145,6 +149,12 @@ GITHUB_CLIENT_ID=from-your-github-oauth-app
 GITHUB_CLIENT_SECRET=from-your-github-oauth-app
 GITHUB_TOKEN_KEY=32-random-bytes-in-base64
 GITHUB_REDIRECT_URI=http://localhost:5173/github/callback
+# Google / GitHub sign-in (optional: each provider is on only when both its values are set):
+GOOGLE_CLIENT_ID=from-google-cloud-console
+GOOGLE_CLIENT_SECRET=from-google-cloud-console
+GITHUB_LOGIN_CLIENT_ID=from-your-second-github-oauth-app
+GITHUB_LOGIN_CLIENT_SECRET=from-your-second-github-oauth-app
+OAUTH_REDIRECT_BASE=http://localhost:5173
 ```
 
 `ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. The server refuses to start without `MONGO_URI`, `JWT_SECRET` and `ORION_INTERNAL_KEY`.
@@ -159,6 +169,15 @@ GITHUB_REDIRECT_URI=http://localhost:5173/github/callback
 4. Create the token encryption key with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` and set it as `GITHUB_TOKEN_KEY`. Changing it later makes stored tokens unreadable, so users would have to reconnect.
 
 Orion asks GitHub for **no scopes**, so it can only read what is already public. Any GitHub user can authorize the app; each Orion user connects their own account.
+
+### Sign in with Google or GitHub
+
+Both callbacks go through `/auth`, so they reach Node through the Vite proxy: `<OAUTH_REDIRECT_BASE>/auth/<provider>/callback`.
+
+- **Google:** Google Cloud Console → **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**. Authorized redirect URI: `http://localhost:5173/auth/google/callback`. Put the client ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Orion asks only for `openid email`.
+- **GitHub:** a **second** OAuth App (not the mentor one), e.g. "Orion sign-in", with callback `http://localhost:5173/auth/github/callback`. Put its values in `GITHUB_LOGIN_CLIENT_ID` / `GITHUB_LOGIN_CLIENT_SECRET`. It asks for `user:email`, to read your verified primary email.
+
+How it stays safe: accounts are matched on the provider's fixed user id, never on email; only verified emails are accepted; the one-time `state` must match both MongoDB and a short-lived `orion_oauth` cookie (stops login CSRF); PKCE protects the code exchange. If the email already has an Orion account, sign-in is refused rather than auto-linked, because Orion's own signup doesn't verify emails.
 
 ### Option A — Docker Compose
 

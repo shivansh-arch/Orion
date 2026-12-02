@@ -9,7 +9,9 @@ const auth = require("./middleware/auth");
 const authRoutes = require("./routes/auto");
 const { createGithubRouter } = require("./routes/github");
 const { createMentorRouter } = require("./routes/mentor");
+const { createSignInRouter } = require("./routes/signIn");
 const { githubConfig } = require("./lib/githubOAuth");
+const { signInConfig } = require("./lib/signInProviders");
 
 const Conversation=require("./model/Conversation");
 const Message=require("./model/Message");
@@ -69,6 +71,15 @@ const chatLimiter = limiter({ windowMs: 60 * 1000, limit: 20, keyGenerator: (req
 // ---------- Routes ----------
 app.use("/auth/login", loginLimiter);
 app.use("/auth/signup", signupLimiter);
+
+// Google / GitHub sign-in. A provider is on only when its id and secret are set.
+const signIn = signInConfig(process.env);
+console.log(`Sign-in providers: ${Object.keys(signIn.providers).join(", ") || "none"}.`);
+app.use("/auth", createSignInRouter({
+    config: signIn,
+    // Start and callback together: about 10 sign-ins per 15 minutes per IP.
+    startLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 20 }),
+}));
 app.use("/auth", authRoutes);
 
 // Starts without GitHub settings; the /github routes then answer 503.

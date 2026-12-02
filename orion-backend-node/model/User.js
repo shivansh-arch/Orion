@@ -9,9 +9,9 @@ const userSchema = new mongoose.Schema(
             trim: true,
             lowercase: true,
         },
+        // Missing for accounts made with Google or GitHub sign-in (model/LoginIdentity.js).
         password: {
             type: String,
-            required: true,
         },
         // Bumped on logout; session tokens carry it as `sv`.
         sessionVersion: {

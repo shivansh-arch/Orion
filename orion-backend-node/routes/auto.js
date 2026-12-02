@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 
 const auth = require("../middleware/auth");
+const LoginIdentity = require("../model/LoginIdentity");
 const User = require("../model/User");
 const { clearSessionCookie, setSessionCookie, signSession } = require("../lib/session");
 
@@ -101,7 +102,8 @@ router.post("/login", async (req, res) => {
 
         const user = await User.findOne({ email });
 
-        if (!user) {
+        // Accounts made with Google or GitHub have no password: same answer as a wrong one.
+        if (!user || !user.password) {
             return res.status(401).json({
                 error: "Invalid email or password.",
             });
@@ -133,9 +135,24 @@ router.post("/login", async (req, res) => {
     }
 });
 
-// GET /me: who the session cookie belongs to. The page can't read the cookie itself.
-router.get("/me", auth, (req, res) => {
-    res.json({ id: req.user.id, email: req.user.email });
+// GET /me: who the session cookie belongs to (the page can't read the cookie)
+// and which sign-in methods the account has, for Settings.
+router.get("/me", auth, async (req, res) => {
+    try {
+        const [user, identities] = await Promise.all([
+            User.findById(req.user.id).select("password").lean(),
+            LoginIdentity.find({ userId: req.user.id }).select("provider").lean(),
+        ]);
+        res.json({
+            id: req.user.id,
+            email: req.user.email,
+            hasPassword: Boolean(user && user.password),
+            identities: identities.map((identity) => identity.provider).sort(),
+        });
+    } catch (err) {
+        console.error(`me failed user=${req.user.id} reason=${err.name}`);
+        res.status(500).json({ error: "Internal server error." });
+    }
 });
 
 // POST /logout: bumping sessionVersion revokes every copy of the token, not just this cookie.

@@ -65,7 +65,7 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
                 throw new Error("missing code or state");
             }
 
-            const saved = await OAuthState.findOneAndDelete({ state });
+            const saved = await OAuthState.findOneAndDelete({ state, purpose: "connect" });
             if (!saved || saved.expiresAt < new Date()) {
                 throw new Error("unknown or expired state");
             }

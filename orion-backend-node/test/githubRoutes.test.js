@@ -150,6 +150,15 @@ test("an unknown state is refused and stores nothing", async () => {
     assert.equal(await GithubConnection.countDocuments(), 0);
 });
 
+test("a sign-in state is not consumed by the mentor callback", async () => {
+    const state = "signin-state";
+    await OAuthState.create({ state, purpose: "login", provider: "github", codeVerifier: "v", expiresAt: new Date(Date.now() + 60000) });
+    const res = await call("GET", `/github/callback?code=code-a&state=${state}`);
+    assert.equal(res.headers.get("location"), "/#/settings?github=error");
+    assert.equal(await OAuthState.countDocuments({ state }), 1);
+    assert.equal(await GithubConnection.countDocuments(), 0);
+});
+
 test("an expired state is refused", async () => {
     const { url } = await (await call("POST", "/github/connect", { user: userA })).json();
     const state = new URL(url).searchParams.get("state");
