@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 
@@ -9,6 +10,8 @@ const { createGithubRouter, PYTHON_COLLECTIONS } = require("../routes/github");
 const GithubConnection = require("../model/GithubConnection");
 const OAuthState = require("../model/OAuthState");
 const { decryptToken } = require("../lib/tokenCrypto");
+const { createAuth } = require("../middleware/auth");
+const { SESSION_COOKIE } = require("../lib/session");
 
 process.env.JWT_SECRET = "test-secret";
 const TEST_DB = process.env.MONGO_TEST_URI || "mongodb://127.0.0.1:27017/orion_test";
@@ -22,7 +25,9 @@ const config = {
 
 const userA = new mongoose.Types.ObjectId();
 const userB = new mongoose.Types.ObjectId();
-const tokenFor = (id) => jwt.sign({ id: id.toString(), email: "x@orion.local" }, process.env.JWT_SECRET);
+const tokenFor = (id) => jwt.sign({ id: id.toString(), email: "x@orion.local", sv: 0 }, process.env.JWT_SECRET);
+// The real cookie and session-version checks are covered in authRoutes.test.js.
+const auth = createAuth({ findUser: async () => ({ email: "x@orion.local", sessionVersion: 0 }) });
 
 // Fake GitHub: each code maps to the GitHub user it logs in as.
 const githubUsers = { "code-a": { id: 101, login: "alice" }, "code-a2": { id: 102, login: "alice-alt" } };
@@ -53,15 +58,16 @@ let base;
 
 function startApp(routerConfig) {
     const app = express();
+    app.use(cookieParser());
     app.use(express.json());
-    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub, coreUrl: CORE, internalKey: INTERNAL_KEY }));
+    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub, coreUrl: CORE, internalKey: INTERNAL_KEY, auth }));
     return new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
 }
 
 async function call(method, path, { user, baseUrl = base } = {}) {
-    const headers = user ? { Authorization: `Bearer ${tokenFor(user)}` } : {};
+    const headers = user ? { Cookie: `${SESSION_COOKIE}=${tokenFor(user)}` } : {};
     return fetch(`${baseUrl}${path}`, { method, headers, redirect: "manual" });
 }
 

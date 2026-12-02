@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const mongoose = require("mongoose");
 const { rateLimit } = require("express-rate-limit");
 
@@ -12,14 +13,16 @@ const { githubConfig } = require("./lib/githubOAuth");
 
 const Conversation=require("./model/Conversation");
 const Message=require("./model/Message");
-const cors = require("cors");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // ---------- Middleware ----------
+// The session lives in an httpOnly cookie (lib/session.js).
+app.use(cookieParser());
 app.use(express.json());
-app.use(cors());
+// No CORS: the browser reaches Node through the Vite proxy in development
+// and on the same domain in production, so no other origin needs access.
 
 // ---------- Environment Checks ----------
 if (!process.env.JWT_SECRET) {

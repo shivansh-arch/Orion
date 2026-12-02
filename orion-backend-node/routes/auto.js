@@ -1,8 +1,9 @@
 const express = require("express");
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
 
+const auth = require("../middleware/auth");
 const User = require("../model/User");
+const { clearSessionCookie, setSessionCookie, signSession } = require("../lib/session");
 
 const router = express.Router();
 
@@ -68,9 +69,11 @@ router.post("/signup", async (req, res) => {
             password: hashedPassword,
         });
 
+        // Signing up also logs you in; the token only ever travels in the httpOnly cookie.
+        setSessionCookie(res, signSession(user, process.env.JWT_SECRET));
         res.status(201).json({
             message: "User created successfully.",
-            userId: user._id,
+            user: { id: user._id.toString(), email: user.email },
         });
 
     } catch (err) {
@@ -115,20 +118,10 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        const token = jwt.sign(
-            {
-                id: user._id,
-                email: user.email,
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: "7d",
-            }
-        );
-
+        setSessionCookie(res, signSession(user, process.env.JWT_SECRET));
         res.json({
             message: "Login successful.",
-            token,
+            user: { id: user._id.toString(), email: user.email },
         });
 
     } catch (err) {
@@ -137,6 +130,23 @@ router.post("/login", async (req, res) => {
         res.status(500).json({
             error: "Internal server error.",
         });
+    }
+});
+
+// GET /me: who the session cookie belongs to. The page can't read the cookie itself.
+router.get("/me", auth, (req, res) => {
+    res.json({ id: req.user.id, email: req.user.email });
+});
+
+// POST /logout: bumping sessionVersion revokes every copy of the token, not just this cookie.
+router.post("/logout", auth, async (req, res) => {
+    try {
+        await User.updateOne({ _id: req.user.id }, { $inc: { sessionVersion: 1 } });
+        clearSessionCookie(res);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error(`logout failed user=${req.user.id} reason=${err.name}`);
+        res.status(500).json({ error: "Internal server error." });
     }
 });
 

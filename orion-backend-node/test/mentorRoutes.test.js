@@ -1,16 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
+const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
 
 const { createMentorRouter } = require("../routes/mentor");
+const { createAuth } = require("../middleware/auth");
+const { SESSION_COOKIE } = require("../lib/session");
 
 process.env.JWT_SECRET = "test-secret";
 const CORE = "http://core.test";
 const INTERNAL_KEY = "internal-test-key";
 const USER = "6b05e38475144e2cb81a3563";
 const SESSION = "a".repeat(32);
-const token = jwt.sign({ id: USER, email: "x@orion.local" }, process.env.JWT_SECRET);
+const token = jwt.sign({ id: USER, email: "x@orion.local", sv: 0 }, process.env.JWT_SECRET);
+// No database here: the session-version lookup is stubbed (covered in authRoutes.test.js).
+const auth = createAuth({ findUser: async () => ({ email: "x@orion.local", sessionVersion: 0 }) });
 
 const coreCalls = [];
 let coreReply;
@@ -28,8 +33,9 @@ let base;
 
 test.before(async () => {
     const app = express();
+    app.use(cookieParser());
     app.use(express.json());
-    app.use("/mentor", createMentorRouter({ coreUrl: CORE, internalKey: INTERNAL_KEY, fetchImpl: fakeCore }));
+    app.use("/mentor", createMentorRouter({ coreUrl: CORE, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth }));
     server = await new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -45,7 +51,7 @@ test.beforeEach(() => {
 
 function post(path, body = {}, { auth = true } = {}) {
     const headers = { "Content-Type": "application/json" };
-    if (auth) headers.Authorization = `Bearer ${token}`;
+    if (auth) headers.Cookie = `${SESSION_COOKIE}=${token}`;
     return fetch(`${base}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
 }
 

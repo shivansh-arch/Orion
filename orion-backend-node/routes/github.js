@@ -2,7 +2,7 @@ const crypto = require("node:crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 
-const auth = require("../middleware/auth");
+const defaultAuth = require("../middleware/auth");
 const GithubConnection = require("../model/GithubConnection");
 const OAuthState = require("../model/OAuthState");
 const { buildAuthorizeUrl, exchangeCode, fetchGithubUser } = require("../lib/githubOAuth");
@@ -29,7 +29,7 @@ async function purgeSyncedData(userId) {
 
 const passThrough = (req, res, next) => next();
 
-function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, syncLimiter = passThrough }) {
+function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, syncLimiter = passThrough, auth = defaultAuth }) {
     const router = express.Router();
 
     router.use((req, res, next) => {

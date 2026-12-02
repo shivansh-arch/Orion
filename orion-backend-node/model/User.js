@@ -13,6 +13,11 @@ const userSchema = new mongoose.Schema(
             type: String,
             required: true,
         },
+        // Bumped on logout; session tokens carry it as `sv`.
+        sessionVersion: {
+            type: Number,
+            default: 0,
+        },
     },
     {
         timestamps: true,

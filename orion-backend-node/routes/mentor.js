@@ -1,6 +1,6 @@
 const express = require("express");
 
-const auth = require("../middleware/auth");
+const defaultAuth = require("../middleware/auth");
 
 const MAX_TEXT_LENGTH = 2000;
 // Live mentor calls took up to ~40 s when Groq rate-limits.
@@ -11,7 +11,7 @@ const PASS_THROUGH = new Set([200, 404, 409, 503]);
 
 const passThrough = (req, res, next) => next();
 
-function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter = passThrough, timeoutMs = CORE_TIMEOUT_MS }) {
+function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter = passThrough, timeoutMs = CORE_TIMEOUT_MS, auth = defaultAuth }) {
     const router = express.Router();
 
     // Never logs the text: only who, which step and what went wrong.
