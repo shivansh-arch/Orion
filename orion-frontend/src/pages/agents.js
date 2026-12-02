@@ -24,6 +24,9 @@ export function render() {
       <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
         <span class="material-symbols-outlined group-hover:text-primary">build</span><span>Tools</span>
       </a>
+      <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
+        <span class="material-symbols-outlined group-hover:text-primary">person</span><span>My Profile</span>
+      </a>
       <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="settings">
         <span class="material-symbols-outlined group-hover:text-primary">settings</span><span>Settings</span>
       </a>

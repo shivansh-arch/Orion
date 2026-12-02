@@ -10,7 +10,18 @@ const routes = {
   '#/chat': { load: () => import('./pages/chat.js'), protected: true },
   '#/settings': { load: () => import('./pages/settings.js'), protected: true },
   '#/agents': { load: () => import('./pages/agents.js'), protected: true },
+  '#/profile': { load: () => import('./pages/profile.js'), protected: true },
 };
+
+// "#/settings?github=error" is still the settings page.
+export function routePath(hash) {
+  return (hash || '').split('?')[0];
+}
+
+export function hashParams(hash) {
+  const query = (hash || '').split('?')[1] || '';
+  return new URLSearchParams(query);
+}
 
 export function navigate(hash) {
   window.location.hash = hash;
@@ -22,7 +33,7 @@ export function initRouter() {
 }
 
 async function handleRoute() {
-  const hash = window.location.hash || '';
+  const hash = routePath(window.location.hash);
   const route = routes[hash] || routes[''];
 
   if (route.protected && !isAuthenticated()) {

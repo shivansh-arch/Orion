@@ -12,6 +12,10 @@ const STATE_TTL_MS = 10 * 60 * 1000;
 const CORE_TIMEOUT_MS = 15000;
 const SUCCESS_REDIRECT = "/#/profile";
 const ERROR_REDIRECT = "/#/settings?github=error";
+// The one failure the user can fix themselves, so Settings explains it.
+const ALREADY_LINKED_REDIRECT = "/#/settings?github=already_linked";
+
+class AlreadyLinked extends Error {}
 
 // Written by the Python API, keyed by the user id as a string.
 const PYTHON_COLLECTIONS = ["github_syncs", "github_repos", "github_commits", "developer_profiles", "mentor_sessions"];
@@ -78,7 +82,7 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
 
             const owner = await GithubConnection.findOne({ githubId: githubUser.id });
             if (owner && owner.userId.toString() !== userId.toString()) {
-                throw new Error("GitHub account already linked to another user");
+                throw new AlreadyLinked("GitHub account already linked to another user");
             }
 
             const previous = await GithubConnection.findOne({ userId });
@@ -100,7 +104,7 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
             res.redirect(SUCCESS_REDIRECT);
         } catch (err) {
             console.error(`github callback failed user=${userId} reason=${err.message}`);
-            res.redirect(ERROR_REDIRECT);
+            res.redirect(err instanceof AlreadyLinked ? ALREADY_LINKED_REDIRECT : ERROR_REDIRECT);
         }
     });
 

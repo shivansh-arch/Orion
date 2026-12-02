@@ -59,3 +59,56 @@ export async function deleteConversation(conversationId) {
   });
   return res.json();
 }
+
+// GitHub and mentor calls report failures in the page, so they return the
+// status and body instead of throwing on 4xx/5xx.
+async function call(url, options = {}) {
+  let res;
+  try {
+    res = await request(url, options);
+  } catch (err) {
+    return { ok: false, status: 0, data: { error: err.message || 'Could not reach Orion. Check your connection.' } };
+  }
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    // Proxies answer some failures with HTML; the status still tells the story.
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+const SESSION_ID = /^[0-9a-f]{32}$/;
+
+function sessionPath(id, step) {
+  if (!SESSION_ID.test(id)) throw new Error('Invalid session id.');
+  return `/mentor/sessions/${id}/${step}`;
+}
+
+export function githubConnect() {
+  return call('/github/connect', { method: 'POST' });
+}
+
+export function githubStatus() {
+  return call('/github/status');
+}
+
+export function githubSync() {
+  return call('/github/sync', { method: 'POST' });
+}
+
+export function githubDisconnect() {
+  return call('/github/connection', { method: 'DELETE' });
+}
+
+export function mentorStart() {
+  return call('/mentor/sessions', { method: 'POST' });
+}
+
+export function mentorAnswer(id, text) {
+  return call(sessionPath(id, 'answer'), { method: 'POST', body: JSON.stringify({ text }) });
+}
+
+export function mentorRevise(id, text) {
+  return call(sessionPath(id, 'revise'), { method: 'POST', body: JSON.stringify({ text }) });
+}

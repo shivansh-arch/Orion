@@ -1,8 +1,11 @@
 import { getUserEmail, logout } from '../auth.js';
-import { navigate } from '../router.js';
+import { hashParams, navigate } from '../router.js';
+import { githubConnect, githubDisconnect, githubStatus } from '../api.js';
+import { escapeHtml } from '../utils/html.js';
+import { connectErrorMessage, isGithubAuthorizeUrl, noticeHtml } from '../utils/githubView.js';
 
 export function render() {
-  const email = getUserEmail();
+  const email = escapeHtml(getUserEmail());
   return `
 <div class="flex h-screen overflow-hidden">
   <!-- Sidebar -->
@@ -23,6 +26,9 @@ export function render() {
       </a>
       <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
         <span class="material-symbols-outlined group-hover:text-primary">build</span><span>Tools</span>
+      </a>
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
+        <span class="material-symbols-outlined group-hover:text-primary">person</span><span>My Profile</span>
       </a>
       <a class="flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-white/5 rounded-lg group cursor-pointer" data-nav="settings">
         <span class="material-symbols-outlined">settings</span><span>Settings</span>
@@ -65,6 +71,17 @@ export function render() {
             <input class="w-full bg-surface-container-lowest border border-outline-variant/30 focus:border-primary/50 focus:ring-0 rounded-lg px-4 py-3 text-on-surface outline-none transition-all font-body-md" type="email" value="${email}" readonly />
           </div>
         </div>
+      </section>
+
+      <!-- GitHub Section -->
+      <section class="glass-panel p-8 rounded-xl space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-primary">hub</span>
+          <h2 class="font-headline-md text-headline-md">GitHub</h2>
+        </div>
+        <p class="text-on-surface-variant font-body-md">Connect GitHub so Orion can read your public repos, build your developer profile and suggest your next project. Orion asks for no extra permissions: it sees only what is already public.</p>
+        <div id="github-notice" class="space-y-3"></div>
+        <div id="github-body" class="text-on-surface-variant">Loading…</div>
       </section>
 
       <!-- Appearance Section -->
@@ -189,4 +206,99 @@ export function init() {
   });
   document.getElementById('settings-logout')?.addEventListener('click', logout);
   document.getElementById('danger-logout')?.addEventListener('click', logout);
+  return initGithub();
+}
+
+const BUTTON = 'px-6 py-2 rounded-lg font-medium transition-all disabled:opacity-50';
+const PRIMARY = `${BUTTON} bg-primary text-on-primary hover:opacity-90`;
+const OUTLINE = `${BUTTON} border border-outline-variant/30 hover:border-primary hover:text-primary`;
+const DANGER = `${BUTTON} border border-error/50 text-error hover:bg-error/10`;
+
+function initGithub() {
+  const notice = document.getElementById('github-notice');
+  const body = document.getElementById('github-body');
+  let alive = true;
+
+  const connectError = connectErrorMessage(hashParams(window.location.hash).get('github'));
+  if (connectError) {
+    notice.innerHTML = noticeHtml('error', connectError);
+    // Drop the flag so a reload does not show the banner again.
+    history.replaceState(null, '', '#/settings');
+  }
+
+  function showError(text) {
+    notice.innerHTML = noticeHtml('error', text);
+  }
+
+  function showDisconnected() {
+    body.innerHTML = `
+      <div class="flex items-center justify-between gap-4">
+        <p>Not connected.</p>
+        <button id="github-connect" class="${PRIMARY}">Connect GitHub</button>
+      </div>`;
+    const button = document.getElementById('github-connect');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const { ok, data } = await githubConnect();
+      if (ok && isGithubAuthorizeUrl(data.url)) {
+        window.location.assign(data.url);
+        return;
+      }
+      button.disabled = false;
+      showError(data.error || "Couldn't start the GitHub connection. Please try again.");
+    });
+  }
+
+  function showConnected(login) {
+    body.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <p>Connected as <span class="font-semibold text-on-surface">${escapeHtml(login)}</span></p>
+        <div class="flex gap-3">
+          <button id="github-profile" class="${OUTLINE}">View my profile</button>
+          <button id="github-disconnect" class="${DANGER}">Disconnect</button>
+        </div>
+      </div>
+      <div id="github-confirm" class="hidden mt-4 p-4 rounded-lg border border-error/40 bg-error-container/10 space-y-3">
+        <p class="text-on-surface">Disconnect GitHub? Orion will delete your synced repos, commits, profile and mentor sessions. You can connect again later.</p>
+        <div class="flex gap-3">
+          <button id="github-confirm-yes" class="${DANGER}">Yes, disconnect</button>
+          <button id="github-confirm-no" class="${OUTLINE}">Cancel</button>
+        </div>
+      </div>`;
+    const confirmBox = document.getElementById('github-confirm');
+    const yes = document.getElementById('github-confirm-yes');
+    document.getElementById('github-profile').addEventListener('click', () => navigate('#/profile'));
+    document.getElementById('github-disconnect').addEventListener('click', () => confirmBox.classList.remove('hidden'));
+    document.getElementById('github-confirm-no').addEventListener('click', () => confirmBox.classList.add('hidden'));
+    yes.addEventListener('click', async () => {
+      yes.disabled = true;
+      const { ok, data } = await githubDisconnect();
+      if (!alive) return;
+      if (ok) {
+        notice.innerHTML = noticeHtml('info', 'GitHub disconnected and your synced data was deleted.');
+        showDisconnected();
+      } else {
+        yes.disabled = false;
+        showError(data.error || "Couldn't disconnect. Please try again.");
+      }
+    });
+  }
+
+  (async () => {
+    const { ok, status, data } = await githubStatus();
+    if (!alive) return;
+    if (status === 503) {
+      body.innerHTML = `<p>${escapeHtml(data.error || 'GitHub is not configured on this server.')}</p>`;
+    } else if (!ok) {
+      body.innerHTML = `<p>${escapeHtml("Couldn't load your GitHub connection. Reload to try again.")}</p>`;
+    } else if (data.connected) {
+      showConnected(data.login);
+    } else {
+      showDisconnected();
+    }
+  })();
+
+  return () => {
+    alive = false;
+  };
 }

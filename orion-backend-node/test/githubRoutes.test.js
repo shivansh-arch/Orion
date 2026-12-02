@@ -164,7 +164,8 @@ test("a bad code or missing parameters are refused", async () => {
 test("a second Orion user cannot connect a GitHub account that is already linked", async () => {
     await connectAs(userA, "code-a");
     const { res } = await connectAs(userB, "code-a");
-    assert.equal(res.headers.get("location"), "/#/settings?github=error");
+    // Its own reason, so Settings can say what to do instead of a generic error.
+    assert.equal(res.headers.get("location"), "/#/settings?github=already_linked");
     assert.equal(await GithubConnection.countDocuments({ userId: userB }), 0);
     assert.equal((await GithubConnection.findOne({ userId: userA })).login, "alice");
 });

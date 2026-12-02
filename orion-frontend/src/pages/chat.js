@@ -40,6 +40,9 @@ export function render() {
         '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
           '<span class="material-symbols-outlined">build</span><span>Tools</span>' +
         '</a>' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="profile">' +
+          '<span class="material-symbols-outlined">person</span><span>My Profile</span>' +
+        '</a>' +
         '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="settings">' +
           '<span class="material-symbols-outlined">settings</span><span>Settings</span>' +
         '</a>' +
@@ -137,9 +140,9 @@ export function render() {
       '<button id="mobile-new-chat" class="w-12 h-12 -mt-10 rounded-full bg-primary text-on-primary shadow-lg flex items-center justify-center border-4 border-background">' +
         '<span class="material-symbols-outlined">add</span>' +
       '</button>' +
-      '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="agents">' +
-        '<span class="material-symbols-outlined">memory</span>' +
-        '<span class="text-[10px]">Memory</span>' +
+      '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="profile">' +
+        '<span class="material-symbols-outlined">person</span>' +
+        '<span class="text-[10px]">Profile</span>' +
       '</button>' +
       '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="settings">' +
         '<span class="material-symbols-outlined">settings</span>' +
