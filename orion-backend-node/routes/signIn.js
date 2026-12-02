@@ -44,6 +44,28 @@ class SignInRefused extends Error {
 
 const passThrough = (req, res, next) => next();
 
+const PROVIDER_NAMES = ["google", "github"];
+const sameId = (a, b) => a.toString() === b.toString();
+
+// Link while logged in: the only way a provider joins an existing account.
+async function linkIdentity(userId, provider, identity) {
+    const user = await User.findById(userId);
+    if (!user) throw new SignInRefused("error");
+
+    const owner = await LoginIdentity.findOne({ provider, subject: identity.subject });
+    if (owner && !sameId(owner.userId, user._id)) throw new SignInRefused("already_linked");
+    if (owner) return;
+
+    // One identity per provider per user: a different Google account replaces the old one.
+    await LoginIdentity.deleteOne({ userId: user._id, provider });
+    try {
+        await LoginIdentity.create({ provider, subject: identity.subject, userId: user._id, email: identity.email });
+    } catch (err) {
+        if (err.code === DUPLICATE_KEY) throw new SignInRefused("already_linked");
+        throw err;
+    }
+}
+
 async function findOrCreateUser(provider, identity) {
     const linked = await LoginIdentity.findOne({ provider, subject: identity.subject });
     if (linked) {
@@ -103,6 +125,40 @@ function createSignInRouter({ config, fetchImpl = fetch, auth = defaultAuth, sta
         return buildAuthorizeUrl(config, provider, { state, challenge });
     }
 
+    router.post("/:provider/link", auth, startLimiter, knownProvider, async (req, res) => {
+        try {
+            res.json({ url: await beginFlow(res, req.params.provider, "link", req.user.id) });
+        } catch (err) {
+            console.error(`signin link failed provider=${req.params.provider} user=${req.user.id} reason=${err.name}`);
+            res.status(500).json({ error: "Internal server error." });
+        }
+    });
+
+    router.delete("/identities/:provider", auth, async (req, res) => {
+        const { provider } = req.params;
+        try {
+            if (!PROVIDER_NAMES.includes(provider)) {
+                return res.status(404).json({ error: "That sign-in method is not linked." });
+            }
+            const [identity, user, others] = await Promise.all([
+                LoginIdentity.findOne({ userId: req.user.id, provider }),
+                User.findById(req.user.id).select("password").lean(),
+                LoginIdentity.countDocuments({ userId: req.user.id, provider: { $ne: provider } }),
+            ]);
+            if (!identity) {
+                return res.status(404).json({ error: "That sign-in method is not linked." });
+            }
+            if (!(user && user.password) && others === 0) {
+                return res.status(409).json({ error: "Add another sign-in method before removing this one." });
+            }
+            await LoginIdentity.deleteOne({ _id: identity._id });
+            res.json({ ok: true });
+        } catch (err) {
+            console.error(`signin unlink failed provider=${provider} user=${req.user.id} reason=${err.name}`);
+            res.status(500).json({ error: "Internal server error." });
+        }
+    });
+
     router.get("/:provider/start", startLimiter, knownProvider, async (req, res) => {
         try {
             res.redirect(await beginFlow(res, req.params.provider, "login"));
@@ -138,6 +194,11 @@ function createSignInRouter({ config, fetchImpl = fetch, auth = defaultAuth, sta
             const token = await exchangeCode(config, provider, { code, verifier: saved.codeVerifier, fetchImpl });
             const identity = await fetchIdentity(provider, token, { fetchImpl });
 
+            if (purpose === "link") {
+                await linkIdentity(saved.userId, provider, identity);
+                return res.redirect("/#/settings?signin=linked");
+            }
+
             const user = await findOrCreateUser(provider, identity);
             setSessionCookie(res, signSession(user, process.env.JWT_SECRET));
             res.redirect("/#/chat");
@@ -147,7 +208,7 @@ function createSignInRouter({ config, fetchImpl = fetch, auth = defaultAuth, sta
             else if (err instanceof UnverifiedEmail) reason = "unverified_email";
             // Never the code, token, verifier or email.
             console.error(`signin callback failed provider=${provider} purpose=${purpose} reason=${err.name}:${reason}`);
-            res.redirect(`/#/login?signin=${reason}`);
+            res.redirect(`${purpose === "link" ? "/#/settings" : "/#/login"}?signin=${reason}`);
         }
     });
 

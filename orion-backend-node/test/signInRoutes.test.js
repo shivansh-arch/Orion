@@ -257,3 +257,135 @@ test("a state used by a failed callback cannot be retried", async () => {
     await get(`/auth/google/callback?code=boom&state=${state}`, { cookie });
     assert.equal(await OAuthState.countDocuments({ state }), 0);
 });
+
+// ---------- Linking from Settings (Task 3) ----------
+
+function send(method, path, { cookie, body } = {}) {
+    const headers = {};
+    if (cookie) headers.Cookie = cookie;
+    if (body) headers["Content-Type"] = "application/json";
+    return fetch(`${base}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, redirect: "manual" });
+}
+
+async function passwordUser(email = "alice@orion.local") {
+    const res = await send("POST", "/auth/signup", { body: { email, password: "Passw0rd!" } });
+    return { session: cookiePair(res, SESSION_COOKIE), id: (await res.json()).user.id };
+}
+
+async function link(provider, session, code) {
+    const res = await send("POST", `/auth/${provider}/link`, { cookie: session });
+    assert.equal(res.status, 200);
+    const { url } = await res.json();
+    const state = new URL(url).searchParams.get("state");
+    const callback = await get(`/auth/${provider}/callback?code=${code}&state=${state}`, { cookie: cookiePair(res, OAUTH_COOKIE) });
+    return { url, state, callback };
+}
+
+test("link needs a session, and stores a link state for that user", async () => {
+    assert.equal((await send("POST", "/auth/google/link")).status, 401);
+
+    const { session, id } = await passwordUser();
+    const res = await send("POST", "/auth/google/link", { cookie: session });
+    const { url } = await res.json();
+    assert.equal(new URL(url).host, "accounts.google.com");
+    const state = new URL(url).searchParams.get("state");
+    assert.equal(cookiePair(res, OAUTH_COOKIE), `${OAUTH_COOKIE}=${state}`);
+    const saved = await OAuthState.findOne({ state });
+    assert.equal(saved.purpose, "link");
+    assert.equal(saved.userId.toString(), id);
+});
+
+test("linking adds the identity to the logged-in user, even with a different email", async () => {
+    const { session, id } = await passwordUser();
+    googleUsers.c1 = { sub: "g-1", email: "alice.personal@gmail.test", email_verified: true };
+    const { callback } = await link("google", session, "c1");
+
+    assert.equal(callback.headers.get("location"), "/#/settings?signin=linked");
+    assert.equal(cookieLine(callback, SESSION_COOKIE), null, "the session is not replaced");
+    const identity = await LoginIdentity.findOne({ provider: "google", subject: "g-1" });
+    assert.equal(identity.userId.toString(), id);
+
+    const me = await (await get("/auth/me", { cookie: session })).json();
+    assert.deepEqual(me.identities, ["google"]);
+    assert.equal(me.hasPassword, true);
+
+    // And it now signs in to the same account.
+    const { res } = await signIn("google", "c1");
+    const again = await (await get("/auth/me", { cookie: cookiePair(res, SESSION_COOKIE) })).json();
+    assert.equal(again.id, id);
+});
+
+test("linking an identity that belongs to another user is refused", async () => {
+    googleUsers.c1 = { sub: "g-1", email: "bob@orion.local", email_verified: true };
+    await signIn("google", "c1");
+    const { session, id } = await passwordUser();
+    const { callback } = await link("google", session, "c1");
+
+    assert.equal(callback.headers.get("location"), "/#/settings?signin=already_linked");
+    const identity = await LoginIdentity.findOne({ provider: "google", subject: "g-1" });
+    assert.notEqual(identity.userId.toString(), id);
+    assert.equal(await LoginIdentity.countDocuments(), 1);
+});
+
+test("linking the same identity twice is fine", async () => {
+    const { session } = await passwordUser();
+    googleUsers.c1 = { sub: "g-1", email: "alice@orion.local", email_verified: true };
+    await link("google", session, "c1");
+    const { callback } = await link("google", session, "c1");
+    assert.equal(callback.headers.get("location"), "/#/settings?signin=linked");
+    assert.equal(await LoginIdentity.countDocuments(), 1);
+});
+
+test("link-flow failures return to Settings", async () => {
+    const { session } = await passwordUser();
+
+    googleUsers.c1 = { sub: "g-1", email: "x@orion.local", email_verified: false };
+    assert.equal((await link("google", session, "c1")).callback.headers.get("location"), "/#/settings?signin=unverified_email");
+
+    const res = await send("POST", "/auth/google/link", { cookie: session });
+    const state = new URL((await res.json()).url).searchParams.get("state");
+    const cancelled = await get(`/auth/google/callback?error=access_denied&state=${state}`, { cookie: cookiePair(res, OAUTH_COOKIE) });
+    assert.equal(cancelled.headers.get("location"), "/#/settings?signin=cancelled");
+});
+
+test("unlink removes a linked provider; an unlinked one is 404", async () => {
+    const { session } = await passwordUser();
+    googleUsers.c1 = { sub: "g-1", email: "alice@orion.local", email_verified: true };
+    await link("google", session, "c1");
+
+    assert.equal((await send("DELETE", "/auth/identities/github", { cookie: session })).status, 404);
+    const res = await send("DELETE", "/auth/identities/google", { cookie: session });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true });
+    const me = await (await get("/auth/me", { cookie: session })).json();
+    assert.deepEqual(me.identities, []);
+    assert.equal((await send("DELETE", "/auth/identities/google")).status, 401);
+});
+
+test("the last sign-in method cannot be removed", async () => {
+    googleUsers.c1 = { sub: "g-1", email: "new@orion.local", email_verified: true };
+    const { res } = await signIn("google", "c1");
+    const session = cookiePair(res, SESSION_COOKIE);
+
+    const refused = await send("DELETE", "/auth/identities/google", { cookie: session });
+    assert.equal(refused.status, 409);
+    assert.deepEqual(await refused.json(), { error: "Add another sign-in method before removing this one." });
+    assert.equal(await LoginIdentity.countDocuments(), 1);
+
+    // With a second method linked, the first can go.
+    githubUsers.h1 = { id: 42, emails: [{ email: "new@orion.local", primary: true, verified: true }] };
+    await link("github", session, "h1");
+    assert.equal((await send("DELETE", "/auth/identities/google", { cookie: session })).status, 200);
+});
+
+test("linking a different account of the same provider replaces the old one", async () => {
+    const { session, id } = await passwordUser();
+    googleUsers.c1 = { sub: "g-1", email: "a@gmail.test", email_verified: true };
+    googleUsers.c2 = { sub: "g-2", email: "b@gmail.test", email_verified: true };
+    await link("google", session, "c1");
+    const { callback } = await link("google", session, "c2");
+
+    assert.equal(callback.headers.get("location"), "/#/settings?signin=linked");
+    const identities = await LoginIdentity.find({ userId: id }).lean();
+    assert.deepEqual(identities.map((i) => i.subject), ["g-2"]);
+});

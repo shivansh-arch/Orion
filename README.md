@@ -103,6 +103,8 @@ Orion/
 | GET | `/auth/providers` | — | Which sign-in providers are configured |
 | GET | `/auth/:provider/start` | — | Start "Continue with Google / GitHub" (redirects to the provider) |
 | GET | `/auth/:provider/callback` | — | Provider redirects back here; signs in or creates the account |
+| POST | `/auth/:provider/link` | Cookie | Start linking Google / GitHub to your account (returns the provider URL) |
+| DELETE | `/auth/identities/:provider` | Cookie | Unlink a provider (refused if it is your last way to sign in) |
 | POST | `/auth/logout` | Cookie | Log out everywhere (revokes every copy of the session) |
 | POST | `/chat` | Cookie | Send a message (creates or continues a conversation) |
 | GET | `/conversations` | Cookie | List your conversations |

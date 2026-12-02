@@ -18,7 +18,6 @@ const loginIdentitySchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true,
-            index: true,
         },
         // The provider's verified email when it was linked; informational only.
         email: String,
@@ -27,5 +26,7 @@ const loginIdentitySchema = new mongoose.Schema(
 );
 
 loginIdentitySchema.index({ provider: 1, subject: 1 }, { unique: true });
+// At most one Google and one GitHub per Orion user; linking another replaces it.
+loginIdentitySchema.index({ userId: 1, provider: 1 }, { unique: true });
 
 module.exports = mongoose.model("LoginIdentity", loginIdentitySchema, "login_identities");
