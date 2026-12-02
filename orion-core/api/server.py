@@ -3,7 +3,7 @@ import os
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,16 @@ from src.agents.orchestrator import Orchestrator
 from src.memory import build_memory
 from src.mentor.db import ensure_indexes, get_db
 from src.mentor.profile import build_profile
+from src.mentor.sessions import (
+    MAX_TEXT_CHARS,
+    MentorUnavailable,
+    NotEnoughHistory,
+    SessionNotFound,
+    SessionStateError,
+    answer as answer_session,
+    revise as revise_session,
+    start_session,
+)
 from src.mentor.sync import claim_sync, run_sync
 
 load_dotenv()
@@ -41,6 +51,27 @@ class SyncRequest(BaseModel):
     # Used for this sync only; never stored by the Python side.
     githubToken: str = Field(min_length=1, max_length=255)
     githubLogin: str = Field(min_length=1, max_length=39)
+
+
+class SessionStart(BaseModel):
+    userId: str = Field(min_length=1, max_length=64)
+
+
+class SessionStep(BaseModel):
+    userId: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
+
+
+SESSION_ID = Path(pattern=r"^[0-9a-f]{32}$")
+
+# Each mentor error becomes a status the frontend can explain.
+MENTOR_ERRORS = (
+    (NotEnoughHistory, 409),
+    (SessionNotFound, 404),
+    (SessionStateError, 409),
+    (MentorUnavailable, 503),
+    (ValueError, 422),
+)
 
 
 def require_internal_key(x_orion_internal_key: str = Header(default="")):
@@ -120,3 +151,28 @@ def start_sync(request: SyncRequest, background_tasks: BackgroundTasks):
         build_profile=lambda database, user_id: build_profile(database, user_id, llm=client),
     )
     return JSONResponse(status_code=202, content={"status": "syncing"})
+
+
+def mentor_step(step, *args):
+    try:
+        return step(mentor_db(), *args, client)
+    except Exception as exc:
+        for kind, status in MENTOR_ERRORS:
+            if isinstance(exc, kind):
+                return JSONResponse(status_code=status, content={"error": str(exc)})
+        raise
+
+
+@app.post("/mentor/sessions", dependencies=[Depends(require_internal_key)])
+def start_mentor_session(request: SessionStart):
+    return mentor_step(start_session, request.userId)
+
+
+@app.post("/mentor/sessions/{session_id}/answer", dependencies=[Depends(require_internal_key)])
+def answer_mentor_session(request: SessionStep, session_id: str = SESSION_ID):
+    return mentor_step(answer_session, session_id, request.userId, request.text)
+
+
+@app.post("/mentor/sessions/{session_id}/revise", dependencies=[Depends(require_internal_key)])
+def revise_mentor_session(request: SessionStep, session_id: str = SESSION_ID):
+    return mentor_step(revise_session, session_id, request.userId, request.text)

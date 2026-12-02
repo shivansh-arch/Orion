@@ -7,6 +7,7 @@ const { rateLimit } = require("express-rate-limit");
 const auth = require("./middleware/auth");
 const authRoutes = require("./routes/auto");
 const { createGithubRouter } = require("./routes/github");
+const { createMentorRouter } = require("./routes/mentor");
 const { githubConfig } = require("./lib/githubOAuth");
 
 const Conversation=require("./model/Conversation");
@@ -79,6 +80,13 @@ app.use("/github", createGithubRouter({
     internalKey: process.env.ORION_INTERNAL_KEY,
     // A full sync costs ~140 GitHub requests and an LLM call: 3 per 15 minutes per user.
     syncLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 3, keyGenerator: (req) => req.user.id }),
+}));
+
+// Every mentor step is an LLM call: 20 per minute per user, like chat.
+app.use("/mentor", createMentorRouter({
+    coreUrl: process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000",
+    internalKey: process.env.ORION_INTERNAL_KEY,
+    limiter: limiter({ windowMs: 60 * 1000, limit: 20, keyGenerator: (req) => req.user.id }),
 }));
 
 // ---------- Protected Chat Route ----------
