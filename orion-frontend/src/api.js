@@ -1,17 +1,16 @@
-import { getToken, logout } from './auth.js';
+import { endSession } from './auth.js';
 
-async function request(url, options = {}) {
-  const token = getToken();
+// The browser sends the session cookie by itself (same origin). A 401 means the
+// session is gone, so the page drops it and shows the login screen, except
+// where the caller handles 401 itself (on401: null), like a wrong password.
+async function request(url, options = {}, { on401 = endSession } = {}) {
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
   const response = await fetch(url, { ...options, headers });
-  if (response.status === 401) {
-    logout();
+  if (response.status === 401 && on401) {
+    on401();
     throw new Error('Session expired. Please log in again.');
   }
   return response;
@@ -21,7 +20,7 @@ export async function signup(email, password) {
   const res = await request('/auth/signup', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  });
+  }, { on401: null });
   return res.json();
 }
 
@@ -29,7 +28,7 @@ export async function login(email, password) {
   const res = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  });
+  }, { on401: null });
   return res.json();
 }
 

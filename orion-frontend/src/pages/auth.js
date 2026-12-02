@@ -1,4 +1,4 @@
-import { setToken } from '../auth.js';
+import { setSession } from '../auth.js';
 import * as api from '../api.js';
 import { navigate } from '../router.js';
 
@@ -210,25 +210,20 @@ export function init(mode) {
     try {
       if (isLogin) {
         const data = await api.login(email, password);
-        if (data.error) {
-          showError(data.error);
-        } else if (data.token) {
-          setToken(data.token);
+        if (data.user) {
+          setSession(data.user);
           navigate('#/chat');
+        } else {
+          showError(data.error || 'Login failed. Please try again.');
         }
       } else {
+        // Signing up also logs in: the server sets the session cookie.
         const data = await api.signup(email, password);
-        if (data.error) {
-          showError(data.error);
+        if (data.user) {
+          setSession(data.user);
+          navigate('#/chat');
         } else {
-          // Auto-login after signup
-          const loginData = await api.login(email, password);
-          if (loginData.token) {
-            setToken(loginData.token);
-            navigate('#/chat');
-          } else {
-            showError(loginData.error || 'Signup succeeded but auto-login failed. Please sign in.');
-          }
+          showError(data.error || 'Signup failed. Please try again.');
         }
       }
     } catch (err) {

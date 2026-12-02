@@ -76,7 +76,7 @@ Orion/
 ├── orion-backend-node/         # Node.js auth + persistence API
 │   ├── server.js               # entry point — mounts /auth, defines /chat and /conversations
 │   ├── middleware/auth.js      # JWT verification
-│   ├── routes/auto.js          # POST /auth/signup, POST /auth/login
+│   ├── routes/auto.js          # /auth/signup, /auth/login, /auth/me, /auth/logout
 │   ├── routes/github.js        # GitHub connect, callback, status, sync, disconnect
 │   ├── routes/mentor.js        # mentor sessions, forwarded to the Python API
 │   ├── lib/                    # GitHub OAuth helpers, token encryption
@@ -94,20 +94,22 @@ Orion/
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/auth/signup` | — | Create an account |
-| POST | `/auth/login` | — | Get a JWT |
-| POST | `/chat` | JWT | Send a message (creates or continues a conversation) |
-| GET | `/conversations` | JWT | List your conversations |
-| GET | `/conversations/:id/messages` | JWT | Load a conversation's messages |
-| DELETE | `/conversations/:id` | JWT | Delete a conversation |
-| POST | `/github/connect` | JWT | Get the GitHub authorize URL |
+| POST | `/auth/signup` | — | Create an account and log in |
+| POST | `/auth/login` | — | Log in: sets the httpOnly `orion_session` cookie |
+| GET | `/auth/me` | Cookie | Who is logged in |
+| POST | `/auth/logout` | Cookie | Log out everywhere (revokes every copy of the session) |
+| POST | `/chat` | Cookie | Send a message (creates or continues a conversation) |
+| GET | `/conversations` | Cookie | List your conversations |
+| GET | `/conversations/:id/messages` | Cookie | Load a conversation's messages |
+| DELETE | `/conversations/:id` | Cookie | Delete a conversation |
+| POST | `/github/connect` | Cookie | Get the GitHub authorize URL |
 | GET | `/github/callback` | OAuth `state` | GitHub sends the user back here |
-| GET | `/github/status` | JWT | Connection, sync progress and profile |
-| POST | `/github/sync` | JWT | Start a sync of the user's public GitHub history |
-| DELETE | `/github/connection` | JWT | Disconnect and delete all synced data |
-| POST | `/mentor/sessions` | JWT | Start a mentor session (first question) |
-| POST | `/mentor/sessions/:id/answer` | JWT | Answer a question; returns the next one or 3 suggestions |
-| POST | `/mentor/sessions/:id/revise` | JWT | Ask for changed suggestions (3 per session) |
+| GET | `/github/status` | Cookie | Connection, sync progress and profile |
+| POST | `/github/sync` | Cookie | Start a sync of the user's public GitHub history |
+| DELETE | `/github/connection` | Cookie | Disconnect and delete all synced data |
+| POST | `/mentor/sessions` | Cookie | Start a mentor session (first question) |
+| POST | `/mentor/sessions/:id/answer` | Cookie | Answer a question; returns the next one or 3 suggestions |
+| POST | `/mentor/sessions/:id/revise` | Cookie | Ask for changed suggestions (3 per session) |
 
 ## Getting started
 
@@ -195,7 +197,16 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, sign up, and start chatting. To test the API without the UI, use `POST /auth/signup` → `POST /auth/login` → `POST /chat` with the returned JWT as a Bearer token.
+Open http://localhost:5173, sign up, and start chatting.
+
+To test the API without the UI, keep the session cookie in a cookie jar. The login token is only ever sent as the httpOnly `orion_session` cookie, never in a response body:
+
+```bash
+curl -c jar -H "Content-Type: application/json" -d '{"email":"you@example.com","password":"Your-pass1"}' http://localhost:5000/auth/login
+curl -b jar http://localhost:5000/auth/me
+curl -b jar -H "Content-Type: application/json" -d '{"message":"What is ReAct?"}' http://localhost:5000/chat
+curl -b jar -X POST http://localhost:5000/auth/logout   # revokes every copy of the session
+```
 
 ### Running tests
 
@@ -222,7 +233,7 @@ The older content agent (`orion-core/src/content_agent/`, GitHub activity → so
 - **The Streamlit UI (`app.py`) is currently broken.** It calls an `Orchestrator.run()` method that no longer exists after the routing refactor. Use the CLI (`main.py`), the web client, or the API directly until it's reconnected to the `route → memory → run_route` flow.
 - **Code execution needs Docker.** `run_python_code` runs in a locked-down container (`ORION_SANDBOX=docker`, the default) and refuses to run without Docker. Hosts without Docker, such as most free tiers, need it switched off.
 - **The frontend only runs through the Vite dev server.** API calls rely on its proxy, so a static `vite build` needs a reverse proxy (or a configurable API base URL) in front of it.
-- **The login token lives in `localStorage`.** The planned fix is an httpOnly cookie plus a Content-Security-Policy.
+- **No Content-Security-Policy yet.** The session is in an httpOnly cookie; a CSP is the next hardening step.
 - **One shared Groq key.** The free tier allows about 8,000 tokens per minute for everyone together; the plan is for each user to bring their own key.
 - **Next up:** secure sessions + Google/GitHub sign-in, then deployment on Render with bring-your-own-key.
 

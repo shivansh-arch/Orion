@@ -1,51 +1,62 @@
-const TOKEN_KEY = 'orion_jwt';
+// The session lives in an httpOnly cookie that page scripts can't read, so the
+// app asks the server who is logged in (GET /auth/me) and keeps that answer here.
 
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+const LEGACY_TOKEN_KEY = 'orion_jwt';
+
+let user = null;
+
+export function setSession(next) {
+  user = next ? { id: next.id, email: next.email } : null;
 }
 
-export function setToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function removeToken() {
-  localStorage.removeItem(TOKEN_KEY);
+export function currentUser() {
+  return user;
 }
 
 export function isAuthenticated() {
-  const token = getToken();
-  if (!token) return false;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
+  return user !== null;
 }
 
 export function getUserEmail() {
-  const token = getToken();
-  if (!token) return '';
+  return user ? user.email || '' : '';
+}
+
+// Anything but a 200 (including the server being down) counts as logged out.
+export async function loadSession(fetchImpl = fetch) {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.email || '';
+    const res = await fetchImpl('/auth/me');
+    setSession(res.ok ? await res.json() : null);
   } catch {
-    return '';
+    setSession(null);
+  }
+  return user;
+}
+
+// Older versions kept the token in localStorage; it is useless now, so drop it.
+export function clearLegacyToken(storage = globalThis.localStorage) {
+  try {
+    storage?.removeItem(LEGACY_TOKEN_KEY);
+  } catch {
+    // Storage can be blocked (private mode); there is then nothing to clear.
   }
 }
 
-export function getUserId() {
-  const token = getToken();
-  if (!token) return '';
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    return payload.id || '';
-  } catch {
-    return '';
+// Forget the session locally, with no network call: used when the server
+// already said 401, so asking it to log out again could loop.
+export function endSession() {
+  setSession(null);
+  if (typeof window !== 'undefined') {
+    window.location.hash = '#/login';
   }
 }
 
-export function logout() {
-  removeToken();
-  window.location.hash = '#/login';
+// Revokes the session on the server (every copy of the cookie), then locally.
+// No parameters: pages pass it straight to addEventListener, which hands it the click event.
+export async function logout() {
+  try {
+    await fetch('/auth/logout', { method: 'POST' });
+  } catch {
+    // Even if the server can't be reached, the user is logged out here.
+  }
+  endSession();
 }

@@ -1,4 +1,4 @@
-import { isAuthenticated } from './auth.js';
+import { clearLegacyToken, isAuthenticated, loadSession } from './auth.js';
 
 let currentCleanup = null;
 
@@ -27,7 +27,10 @@ export function navigate(hash) {
   window.location.hash = hash;
 }
 
-export function initRouter() {
+// Asks the server who is logged in once, before the first page is chosen.
+export async function initRouter() {
+  clearLegacyToken();
+  await loadSession();
   window.addEventListener('hashchange', handleRoute);
   handleRoute();
 }
