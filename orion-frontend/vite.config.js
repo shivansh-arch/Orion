@@ -1,6 +1,9 @@
 export default {
   server: {
     port: 5173,
+    // The CSP in index.html allows live reload only on ws://localhost:5173,
+    // so fail loudly instead of moving to another port.
+    strictPort: true,
     host: true,
     proxy: {
       '/auth': {

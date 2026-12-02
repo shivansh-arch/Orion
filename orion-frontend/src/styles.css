@@ -1,3 +1,6 @@
+@tailwind base;
+@tailwind components;
+
 /* ===== Orion Design System — Consolidated Styles ===== */
 
 /* --- Base --- */
@@ -248,3 +251,6 @@ body {
   border-radius: 4px;
   font-size: 0.9em;
 }
+
+/* Utilities last, so they win ties as they did with the CDN. */
+@tailwind utilities;
