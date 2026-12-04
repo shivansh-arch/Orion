@@ -1,5 +1,6 @@
 require("dotenv").config();
 
+const path = require("node:path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const mongoose = require("mongoose");
@@ -7,6 +8,8 @@ const { rateLimit } = require("express-rate-limit");
 
 const auth = require("./middleware/auth");
 const { requireAi } = require("./lib/aiSwitch");
+const { securityHeaders } = require("./lib/securityHeaders");
+const { serveWebClient } = require("./lib/webClient");
 const authRoutes = require("./routes/auto");
 const { createGithubRouter } = require("./routes/github");
 const { createMentorRouter } = require("./routes/mentor");
@@ -19,8 +22,16 @@ const Message=require("./model/Message");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const production = process.env.NODE_ENV === "production";
+
+// On Render every request comes through one proxy hop. Trusting exactly that
+// hop makes req.ip the visitor's address, so rate limits count per visitor.
+if (production) {
+    app.set("trust proxy", 1);
+}
 
 // ---------- Middleware ----------
+app.use(securityHeaders({ production }));
 // The session lives in an httpOnly cookie (lib/session.js).
 app.use(cookieParser());
 app.use(express.json());
@@ -387,11 +398,16 @@ app.post("/chat", auth, requireAi(ORION_BACKEND_URL), chatLimiter, async (req, r
 });
 
 // ---------- Health Check ----------
-app.get("/", (req, res) => {
-    res.json({
-        message: "Orion Backend is running.",
-    });
+// Render polls this; "/" is the web client in production.
+app.get("/health", (req, res) => {
+    res.json({ status: "ok" });
 });
+
+// ---------- Web Client ----------
+// After every API route. In development Vite serves the pages instead.
+if (production) {
+    app.use(serveWebClient(path.join(__dirname, "..", "orion-frontend", "dist")));
+}
 
 // ---------- Server ----------
 app.listen(PORT, () => {
