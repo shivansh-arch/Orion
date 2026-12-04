@@ -54,7 +54,7 @@ The Node API is the only thing a client talks to. It authenticates the request, 
 - Vanilla JavaScript single-page app with hash routing, served by Vite
 - Tailwind CSS v3, built by Vite through PostCSS (`tailwind.config.js` holds the theme); no third-party scripts
 - A strict Content-Security-Policy in `index.html`: only Orion's own script files run (`script-src 'self'`), so injected `<script>` tags and `onclick=` handlers are blocked
-- Pages: landing, login/signup, chat, agents, settings, My Profile
+- Pages: landing, login/signup (with "Continue with Google / GitHub" when configured), chat, agents, settings (including sign-in methods), My Profile
 - The Vite dev server proxies `/auth`, `/chat`, `/conversations`, `/github` and `/mentor` to the Node API — it never calls the Python service directly
 
 ## Project structure
@@ -258,7 +258,7 @@ The older content agent (`orion-core/src/content_agent/`, GitHub activity → so
 - **The frontend only runs through the Vite dev server.** API calls rely on its proxy, so a static `vite build` needs a reverse proxy (or a configurable API base URL) in front of it.
 - **The CSP is a `<meta>` tag for now.** It can't set `frame-ancestors` or report violations; deployment will send it as an HTTP header from Node. Styles still allow `'unsafe-inline'` because of a few inline `style=` attributes.
 - **One shared Groq key.** The free tier allows about 8,000 tokens per minute for everyone together; the plan is for each user to bring their own key.
-- **Next up:** Google/GitHub sign-in, then deployment on Render with bring-your-own-key.
+- **Next up:** deployment on Render with bring-your-own-key.
 
 ## Learn more
 

@@ -111,3 +111,29 @@ export function mentorAnswer(id, text) {
 export function mentorRevise(id, text) {
   return call(sessionPath(id, 'revise'), { method: 'POST', body: JSON.stringify({ text }) });
 }
+
+// ---------- Google / GitHub sign-in ----------
+
+// Which providers the server has set up. Works logged out, so a failure just means "none".
+export async function signInProviders() {
+  try {
+    const res = await request('/auth/providers', {}, { on401: null });
+    if (!res.ok) return [];
+    const { providers } = await res.json();
+    return Array.isArray(providers) ? providers : [];
+  } catch {
+    return [];
+  }
+}
+
+export function currentAccount() {
+  return call('/auth/me');
+}
+
+export function linkProvider(provider) {
+  return call(`/auth/${encodeURIComponent(provider)}/link`, { method: 'POST' });
+}
+
+export function unlinkProvider(provider) {
+  return call(`/auth/identities/${encodeURIComponent(provider)}`, { method: 'DELETE' });
+}

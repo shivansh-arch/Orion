@@ -1,8 +1,13 @@
 import { getUserEmail, logout } from '../auth.js';
 import { hashParams, navigate } from '../router.js';
-import { githubConnect, githubDisconnect, githubStatus } from '../api.js';
+import {
+  currentAccount, githubConnect, githubDisconnect, githubStatus, linkProvider, signInProviders, unlinkProvider,
+} from '../api.js';
 import { escapeHtml } from '../utils/html.js';
 import { connectErrorMessage, isGithubAuthorizeUrl, noticeHtml } from '../utils/githubView.js';
+import {
+  SUCCESS_REASONS, isProviderAuthorizeUrl, providerLabel, signInMessage, signInMethodsHtml,
+} from '../utils/signInView.js';
 
 export function render() {
   const email = escapeHtml(getUserEmail());
@@ -71,6 +76,17 @@ export function render() {
             <input class="w-full bg-surface-container-lowest border border-outline-variant/30 focus:border-primary/50 focus:ring-0 rounded-lg px-4 py-3 text-on-surface outline-none transition-all font-body-md" type="email" value="${email}" readonly />
           </div>
         </div>
+      </section>
+
+      <!-- Sign-in methods: password, Google, GitHub -->
+      <section class="glass-panel p-8 rounded-xl space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-primary">key</span>
+          <h2 class="font-headline-md text-headline-md">Sign-in methods</h2>
+        </div>
+        <p class="text-on-surface-variant font-body-md">Ways you can sign in to this account. Connecting Google or GitHub here lets you use "Continue with Google / GitHub" on the login page.</p>
+        <div id="signin-notice" class="space-y-3"></div>
+        <div id="signin-body" class="text-on-surface-variant">Loading…</div>
       </section>
 
       <!-- GitHub Section -->
@@ -206,7 +222,65 @@ export function init() {
   });
   document.getElementById('settings-logout')?.addEventListener('click', logout);
   document.getElementById('danger-logout')?.addEventListener('click', logout);
+  initSignInMethods();
   return initGithub();
+}
+
+function initSignInMethods() {
+  const notice = document.getElementById('signin-notice');
+  const body = document.getElementById('signin-body');
+
+  function show(kind, text) {
+    notice.innerHTML = noticeHtml(kind, text);
+  }
+
+  const reason = hashParams(window.location.hash).get('signin');
+  const message = signInMessage(reason);
+  if (message) {
+    show(SUCCESS_REASONS.has(reason) ? 'info' : 'error', message);
+    // Drop the flag so a reload does not show the banner again.
+    history.replaceState(null, '', '#/settings');
+  }
+
+  async function load() {
+    const [account, providers] = await Promise.all([currentAccount(), signInProviders()]);
+    if (!account.ok) {
+      body.textContent = "Couldn't load your sign-in methods.";
+      return;
+    }
+    body.innerHTML = signInMethodsHtml(account.data, providers);
+
+    body.querySelectorAll('[data-link]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const provider = button.dataset.link;
+        button.disabled = true;
+        const { ok, data } = await linkProvider(provider);
+        if (ok && isProviderAuthorizeUrl(provider, data.url)) {
+          window.location.assign(data.url);
+          return;
+        }
+        button.disabled = false;
+        show('error', data.error || `Couldn't start connecting ${providerLabel(provider)}. Please try again.`);
+      });
+    });
+
+    body.querySelectorAll('[data-unlink]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const provider = button.dataset.unlink;
+        button.disabled = true;
+        const { ok, data } = await unlinkProvider(provider);
+        if (ok) {
+          show('info', signInMessage('unlinked'));
+          await load();
+          return;
+        }
+        button.disabled = false;
+        show('error', data.error || `Couldn't disconnect ${providerLabel(provider)}. Please try again.`);
+      });
+    });
+  }
+
+  load();
 }
 
 const BUTTON = 'px-6 py-2 rounded-lg font-medium transition-all disabled:opacity-50';
