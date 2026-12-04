@@ -3,6 +3,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const defaultAuth = require("../middleware/auth");
+const { requireAi } = require("../lib/aiSwitch");
 const GithubConnection = require("../model/GithubConnection");
 const OAuthState = require("../model/OAuthState");
 const { buildAuthorizeUrl, exchangeCode, fetchGithubUser } = require("../lib/githubOAuth");
@@ -128,7 +129,7 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
     });
 
     // Hands the decrypted token to the Python core for this one sync; it never stores it.
-    router.post("/sync", auth, syncLimiter, async (req, res) => {
+    router.post("/sync", auth, requireAi(coreUrl), syncLimiter, async (req, res) => {
         try {
             const conn = await GithubConnection.findOne({ userId: req.user.id }).lean();
             if (!conn) {

@@ -23,3 +23,10 @@ test('never shows raw JSON when the answer is empty or missing', () => {
     assert.equal(pickAnswer(data), NO_ANSWER_TEXT, JSON.stringify(data));
   }
 });
+
+test('chatErrorText shows the AI-off notice without an "Error:" prefix', async () => {
+  const { chatErrorText } = await import('../src/utils/answer.js');
+  const notice = "Orion's AI isn't switched on yet. Soon you'll add your own API key in Settings to start chatting.";
+  assert.equal(chatErrorText({ error: notice, code: 'ai_off' }), notice);
+  assert.equal(chatErrorText({ error: 'Message is too long.' }), 'Error: Message is too long.');
+});

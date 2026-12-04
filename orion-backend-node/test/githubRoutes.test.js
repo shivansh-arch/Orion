@@ -253,6 +253,24 @@ test("sync without a connection is refused", async () => {
     assert.equal(coreCalls.length, 0);
 });
 
+test("sync answers ai_off when AI is off, before looking for a connection", async () => {
+    const app = express();
+    app.use(cookieParser());
+    app.use(express.json());
+    app.use("/github", createGithubRouter({ config, fetchImpl: fakeGithub, coreUrl: undefined, internalKey: INTERNAL_KEY, auth }));
+    const offServer = await new Promise((resolve) => {
+        const s = app.listen(0, () => resolve(s));
+    });
+    try {
+        const res = await call("POST", "/github/sync", { user: userA, baseUrl: `http://127.0.0.1:${offServer.address().port}` });
+        assert.equal(res.status, 503);
+        assert.equal((await res.json()).code, "ai_off");
+        assert.equal(coreCalls.length, 0);
+    } finally {
+        offServer.close();
+    }
+});
+
 test("sync sends the decrypted token, login and user id to the core with the internal key", async () => {
     await connectAs(userA, "code-a");
     const res = await call("POST", "/github/sync", { user: userA });

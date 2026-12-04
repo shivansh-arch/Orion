@@ -8,3 +8,9 @@ export function pickAnswer(data) {
     : responseObj.answer || responseObj.response;
   return typeof answer === 'string' && answer.trim() ? answer : NO_ANSWER_TEXT;
 }
+
+// The text chat shows when a reply is an error. The "AI is off" notice is
+// guidance, not a failure, so it is shown without the "Error:" prefix.
+export function chatErrorText(data) {
+  return data.code === 'ai_off' ? data.error : 'Error: ' + data.error;
+}

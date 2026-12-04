@@ -1,6 +1,7 @@
 const express = require("express");
 
 const defaultAuth = require("../middleware/auth");
+const { requireAi } = require("../lib/aiSwitch");
 
 const MAX_TEXT_LENGTH = 2000;
 // Live mentor calls took up to ~40 s when Groq rate-limits.
@@ -54,10 +55,12 @@ function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter =
         };
     }
 
-    router.post("/sessions", auth, limiter, (req, res) =>
+    const aiOn = requireAi(coreUrl);
+
+    router.post("/sessions", auth, aiOn, limiter, (req, res) =>
         forward(req, res, "start", "/mentor/sessions", { userId: req.user.id.toString() }));
-    router.post("/sessions/:id/answer", auth, limiter, sessionStep("answer"));
-    router.post("/sessions/:id/revise", auth, limiter, sessionStep("revise"));
+    router.post("/sessions/:id/answer", auth, aiOn, limiter, sessionStep("answer"));
+    router.post("/sessions/:id/revise", auth, aiOn, limiter, sessionStep("revise"));
 
     return router;
 }

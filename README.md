@@ -159,7 +159,7 @@ GITHUB_LOGIN_CLIENT_SECRET=from-your-second-github-oauth-app
 OAUTH_REDIRECT_BASE=http://localhost:5173
 ```
 
-`ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. The server refuses to start without `MONGO_URI`, `JWT_SECRET` and `ORION_INTERNAL_KEY`.
+`ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. **Leave it unset and AI is off:** chat, GitHub sync and the mentor answer `503` with `"code": "ai_off"` and a short notice, and save nothing. There is no localhost fallback; the deployed site runs this way until users can bring their own API key. The server refuses to start without `MONGO_URI` and `JWT_SECRET`, and without `ORION_INTERNAL_KEY` when `ORION_BACKEND_URL` is set.
 
 `ORION_INTERNAL_KEY` is a shared secret: Node sends it with every request and the Python API rejects calls without it, so nobody can skip Node's login by calling the Python API directly. Use the same value in both files — generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 

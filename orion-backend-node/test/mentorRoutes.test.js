@@ -44,6 +44,32 @@ test.before(async () => {
 
 test.after(() => server.close());
 
+test("mentor routes answer ai_off and never call the core when AI is off", async () => {
+    const app = express();
+    app.use(cookieParser());
+    app.use(express.json());
+    app.use("/mentor", createMentorRouter({ coreUrl: undefined, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth }));
+    const offServer = await new Promise((resolve) => {
+        const s = app.listen(0, () => resolve(s));
+    });
+    const offBase = `http://127.0.0.1:${offServer.address().port}`;
+    const callsBefore = coreCalls.length;
+    try {
+        for (const path of ["/mentor/sessions", `/mentor/sessions/${SESSION}/answer`, `/mentor/sessions/${SESSION}/revise`]) {
+            const res = await fetch(`${offBase}${path}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Cookie: `${SESSION_COOKIE}=${token}` },
+                body: JSON.stringify({ text: "an answer" }),
+            });
+            assert.equal(res.status, 503, path);
+            assert.equal((await res.json()).code, "ai_off", path);
+        }
+        assert.equal(coreCalls.length, callsBefore);
+    } finally {
+        offServer.close();
+    }
+});
+
 test.beforeEach(() => {
     coreCalls.length = 0;
     coreReply = { status: 200, body: { status: "asking", question: "What for?" } };

@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const { rateLimit } = require("express-rate-limit");
 
 const auth = require("./middleware/auth");
+const { requireAi } = require("./lib/aiSwitch");
 const authRoutes = require("./routes/auto");
 const { createGithubRouter } = require("./routes/github");
 const { createMentorRouter } = require("./routes/mentor");
@@ -35,7 +36,13 @@ if (!process.env.MONGO_URI) {
     throw new Error("MONGO_URI environment variable is missing.");
 }
 
-if (!process.env.ORION_INTERNAL_KEY) {
+// The Python core does all AI work. Unset means AI is off: chat, GitHub sync
+// and the mentor answer "ai_off" (lib/aiSwitch.js). No localhost fallback.
+const ORION_BACKEND_URL = process.env.ORION_BACKEND_URL;
+
+if (!ORION_BACKEND_URL) {
+    console.log("AI is off: ORION_BACKEND_URL is not set.");
+} else if (!process.env.ORION_INTERNAL_KEY) {
     throw new Error("ORION_INTERNAL_KEY environment variable is missing.");
 }
 
@@ -90,7 +97,7 @@ if (!github) {
 app.use("/github/connect", limiter({ windowMs: FIFTEEN_MINUTES, limit: 10 }));
 app.use("/github", createGithubRouter({
     config: github,
-    coreUrl: process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000",
+    coreUrl: ORION_BACKEND_URL,
     internalKey: process.env.ORION_INTERNAL_KEY,
     // A full sync costs ~140 GitHub requests and an LLM call: 3 per 15 minutes per user.
     syncLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 3, keyGenerator: (req) => req.user.id }),
@@ -98,13 +105,12 @@ app.use("/github", createGithubRouter({
 
 // Every mentor step is an LLM call: 20 per minute per user, like chat.
 app.use("/mentor", createMentorRouter({
-    coreUrl: process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000",
+    coreUrl: ORION_BACKEND_URL,
     internalKey: process.env.ORION_INTERNAL_KEY,
     limiter: limiter({ windowMs: 60 * 1000, limit: 20, keyGenerator: (req) => req.user.id }),
 }));
 
 // ---------- Protected Chat Route ----------
-const ORION_BACKEND_URL = process.env.ORION_BACKEND_URL || "http://127.0.0.1:8000";
 const MAX_MESSAGE_LENGTH = 2000;
 const ORION_TIMEOUT_MS = 120000;
 
@@ -216,7 +222,7 @@ app.delete("/conversations/:id", auth, async (req, res) => {
     }
 });
 
-app.post("/chat", auth, chatLimiter, async (req, res) => {
+app.post("/chat", auth, requireAi(ORION_BACKEND_URL), chatLimiter, async (req, res) => {
     const startedAt = Date.now();
     try {
         if (!req.user || !req.user.id) {

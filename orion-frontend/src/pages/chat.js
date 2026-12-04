@@ -2,7 +2,7 @@ import * as api from '../api.js';
 import { getUserEmail, logout } from '../auth.js';
 import { navigate } from '../router.js';
 import { renderMarkdown } from '../utils/markdown.js';
-import { pickAnswer } from '../utils/answer.js';
+import { chatErrorText, pickAnswer } from '../utils/answer.js';
 
 let currentConversationId = null;
 let conversations = [];
@@ -237,7 +237,7 @@ export function init() {
       document.getElementById(loadingId)?.remove();
 
       if (data.error) {
-        appendMessage('assistant', 'Error: ' + data.error);
+        appendMessage('assistant', chatErrorText(data));
       } else {
         const responseObj = data.response || data;
         appendMessage('assistant', pickAnswer(data));
