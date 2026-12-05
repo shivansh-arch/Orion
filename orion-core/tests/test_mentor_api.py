@@ -10,7 +10,8 @@ from src.mentor import sessions
 from src.mentor.db import ensure_indexes
 
 KEY = {"X-Orion-Internal-Key": os.environ["ORION_INTERNAL_KEY"]}
-BODY = {"userId": "user-1", "githubToken": "gho_tok", "githubLogin": "alice"}
+LLM = {"provider": "groq", "model": "openai/gpt-oss-20b", "apiKey": "gsk_test_key_1234"}
+BODY = {"userId": "user-1", "githubToken": "gho_tok", "githubLogin": "alice", "llm": LLM}
 
 
 class MentorSyncEndpointTests(unittest.TestCase):
@@ -64,6 +65,8 @@ class MentorSessionEndpointTests(unittest.TestCase):
         self.client = TestClient(server.app)
 
     def post(self, path, body, headers=KEY):
+        if isinstance(body, dict) and "userId" in body:
+            body = {**body, "llm": LLM}
         return self.client.post(path, json=body, headers=headers)
 
     def test_every_session_endpoint_requires_the_internal_key(self):
@@ -99,6 +102,12 @@ class MentorSessionEndpointTests(unittest.TestCase):
                 response = self.post(f"/mentor/sessions/{SESSION}/answer", {"userId": "u", "text": "x"})
                 self.assertEqual(response.status_code, status)
                 self.assertEqual(response.json(), {"error": str(error)})
+
+    def test_every_session_endpoint_requires_llm(self):
+        for path in ("/mentor/sessions", f"/mentor/sessions/{SESSION}/answer", f"/mentor/sessions/{SESSION}/revise"):
+            with self.subTest(path=path):
+                response = self.client.post(path, json={"userId": "u", "text": "x"}, headers=KEY)
+                self.assertEqual((response.status_code, response.json()), (422, {"error": "Invalid request."}))
 
     def test_start_without_history_is_409(self):
         with patch.object(server, "start_session", side_effect=sessions.NotEnoughHistory("Not enough public GitHub history yet.")):

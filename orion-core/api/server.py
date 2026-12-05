@@ -3,11 +3,14 @@ import os
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from src.client import OrionClient
+from src.llm_check import check_model
+from src.llm_errors import ProviderError
 from src.agents.orchestrator import Orchestrator
 from src.memory import build_memory
 from src.mentor.db import ensure_indexes, get_db
@@ -35,6 +38,14 @@ MAX_HISTORY_MESSAGES = 20
 MAX_HISTORY_CHARS = 20000
 
 
+class LlmConfig(BaseModel):
+    # The user's own provider, model and key, sent by Node for this request
+    # only. Never stored, never logged, never echoed back.
+    provider: Literal["groq", "openai", "openrouter"]
+    model: str = Field(pattern=r"^\S{1,200}$")
+    apiKey: str = Field(pattern=r"^\S{8,500}$")
+
+
 class HistoryMessage(BaseModel):
     # Only real chat turns; callers cannot inject system or tool messages.
     role: Literal["user", "assistant"]
@@ -44,6 +55,7 @@ class HistoryMessage(BaseModel):
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
     history: list[HistoryMessage] = Field(default_factory=list, max_length=MAX_HISTORY_MESSAGES)
+    llm: LlmConfig
 
 
 class SyncRequest(BaseModel):
@@ -51,15 +63,22 @@ class SyncRequest(BaseModel):
     # Used for this sync only; never stored by the Python side.
     githubToken: str = Field(min_length=1, max_length=255)
     githubLogin: str = Field(min_length=1, max_length=39)
+    llm: LlmConfig
 
 
 class SessionStart(BaseModel):
     userId: str = Field(min_length=1, max_length=64)
+    llm: LlmConfig
 
 
 class SessionStep(BaseModel):
     userId: str = Field(min_length=1, max_length=64)
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
+    llm: LlmConfig
+
+
+class CheckRequest(BaseModel):
+    llm: LlmConfig
 
 
 SESSION_ID = Path(pattern=r"^[0-9a-f]{32}$")
@@ -84,8 +103,21 @@ app = FastAPI(
     version="1.0.0",
 )
 
-client = OrionClient.from_env()
-orchestrator = Orchestrator(client)
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(request: Request, exc: RequestValidationError):
+    # FastAPI's default answer echoes the input, which can hold a user's API key.
+    return JSONResponse(status_code=422, content={"error": "Invalid request."})
+
+
+@app.exception_handler(ProviderError)
+def provider_failed(request: Request, exc: ProviderError):
+    return JSONResponse(status_code=424, content={"error": exc.message, "code": exc.code})
+
+
+def llm_client(cfg: LlmConfig) -> OrionClient:
+    """A client for this request only, on the caller's own provider and key."""
+    return OrionClient(cfg.provider, cfg.model, cfg.apiKey)
 
 _indexes_ready = False
 
@@ -109,6 +141,8 @@ def root():
 
 @app.post("/agent/run", dependencies=[Depends(require_internal_key)])
 def run_agent(request: QueryRequest):
+    client = llm_client(request.llm)
+    orchestrator = Orchestrator(client)
 
     # Determine which agent should handle the request
     route = orchestrator.route(request.query)
@@ -139,6 +173,7 @@ def run_agent(request: QueryRequest):
 @app.post("/mentor/sync", dependencies=[Depends(require_internal_key)])
 def start_sync(request: SyncRequest, background_tasks: BackgroundTasks):
     db = mentor_db()
+    client = llm_client(request.llm)
     if not claim_sync(db, request.userId):
         return JSONResponse(status_code=409, content={"error": "A sync is already running."})
 
@@ -153,9 +188,11 @@ def start_sync(request: SyncRequest, background_tasks: BackgroundTasks):
     return JSONResponse(status_code=202, content={"status": "syncing"})
 
 
-def mentor_step(step, *args):
+def mentor_step(step, llm, *args):
     try:
-        return step(mentor_db(), *args, client)
+        return step(mentor_db(), *args, llm_client(llm))
+    except ProviderError:
+        raise
     except Exception as exc:
         for kind, status in MENTOR_ERRORS:
             if isinstance(exc, kind):
@@ -165,14 +202,20 @@ def mentor_step(step, *args):
 
 @app.post("/mentor/sessions", dependencies=[Depends(require_internal_key)])
 def start_mentor_session(request: SessionStart):
-    return mentor_step(start_session, request.userId)
+    return mentor_step(start_session, request.llm, request.userId)
 
 
 @app.post("/mentor/sessions/{session_id}/answer", dependencies=[Depends(require_internal_key)])
 def answer_mentor_session(request: SessionStep, session_id: str = SESSION_ID):
-    return mentor_step(answer_session, session_id, request.userId, request.text)
+    return mentor_step(answer_session, request.llm, session_id, request.userId, request.text)
 
 
 @app.post("/mentor/sessions/{session_id}/revise", dependencies=[Depends(require_internal_key)])
 def revise_mentor_session(request: SessionStep, session_id: str = SESSION_ID):
-    return mentor_step(revise_session, session_id, request.userId, request.text)
+    return mentor_step(revise_session, request.llm, session_id, request.userId, request.text)
+
+
+@app.post("/llm/check", dependencies=[Depends(require_internal_key)])
+def check_llm(request: CheckRequest):
+    check_model(llm_client(request.llm))
+    return {"ok": True}

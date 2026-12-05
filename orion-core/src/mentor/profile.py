@@ -191,17 +191,13 @@ def _ask_for_judgement(llm, messages, repos):
     return judgement
 
 
-def build_profile(db, user_id, llm=None):
+def build_profile(db, user_id, llm):
     repos = list(db.github_repos.find({"userId": user_id}, {"_id": 0}))
     commits = list(db.github_commits.find({"userId": user_id}, {"_id": 0}))
     facts = compute_facts(repos, commits)
 
     status, judgement = "not_enough_data", None
     if repos and commits:
-        if llm is None:
-            from src.client import OrionClient
-            llm = OrionClient.from_env()
-
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": _build_prompt(repos, commits, facts)},
