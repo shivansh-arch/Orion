@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orion · Privacy Policy</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0b0f17; color: #d7dce5; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+    h1 { color: #fff; font-size: 2rem; margin: 0 0 4px; }
+    h2 { color: #fff; font-size: 1.2rem; margin: 32px 0 8px; }
+    a { color: #8ab4ff; }
+    .muted { color: #8a93a3; font-size: 0.9rem; }
+    li { margin: 4px 0; }
+    code { background: #1a2130; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">← Back to Orion</a></p>
+  <h1>Privacy Policy</h1>
+  <p class="muted">Last updated: 5 December 2026</p>
+
+  <p>Orion is a personal learning and portfolio project: an AI assistant with a developer mentor. This page explains what it stores about you, why, and how to have it removed. Orion does not sell your data, show ads, or use analytics or tracking.</p>
+
+  <h2>What Orion stores</h2>
+  <ul>
+    <li><strong>Your account.</strong> Your email address. If you sign up with a password, only a one-way bcrypt hash of it is stored, never the password itself.</li>
+    <li><strong>Google or GitHub sign-in.</strong> If you use "Continue with Google" or "Continue with GitHub", Orion receives your account's ID and verified email address from that provider, and nothing else (no contacts, files or profile data).</li>
+    <li><strong>Your conversations.</strong> The messages you send and Orion's replies, so you can see your chat history. You can delete a conversation at any time from the chat page.</li>
+    <li><strong>GitHub connection (optional).</strong> If you connect GitHub on My Profile, Orion stores your GitHub username, an access token encrypted with AES-256-GCM, and data from your <em>public</em> repositories (names, descriptions, languages and commit messages) to build your developer profile and mentor sessions. The connection asks for no extra permissions.</li>
+    <li><strong>Server logs.</strong> Technical entries such as your account ID, the length of a message and how long a reply took. Logs never contain your message text, passwords or tokens.</li>
+  </ul>
+
+  <h2>Cookies</h2>
+  <ul>
+    <li><code>orion_session</code> keeps you logged in. It can't be read by scripts on the page.</li>
+    <li><code>orion_oauth</code> exists for at most 10 minutes during a Google or GitHub sign-in, to protect that sign-in from being hijacked.</li>
+  </ul>
+  <p>There are no advertising or tracking cookies.</p>
+
+  <h2>AI features</h2>
+  <p>Orion's AI features are currently switched off on this site. When they are switched on, your message and recent conversation history will be sent to the AI model provider you choose, using your own API key, to generate a reply. That provider's own privacy policy then applies to what it receives.</p>
+
+  <h2>Where your data is kept</h2>
+  <p>Orion runs on <strong>Render</strong> (hosting) and stores its data in <strong>MongoDB Atlas</strong> (database), both in the Singapore region. Connections to the site use HTTPS.</p>
+
+  <h2>Removing your data</h2>
+  <ul>
+    <li>Delete individual conversations from the chat page.</li>
+    <li>Disconnect GitHub on My Profile or in Settings: this deletes the stored token and all GitHub data synced for your account.</li>
+    <li>Remove a Google or GitHub sign-in method in Settings → Sign-in methods.</li>
+    <li>To have your whole account and everything linked to it deleted, contact the maintainer through <a href="https://github.com/shivansh-arch">github.com/shivansh-arch</a>. Please don't post personal details in a public issue.</li>
+  </ul>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, the date at the top will change with it.</p>
+</main>
+</body>
+</html>
