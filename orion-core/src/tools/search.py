@@ -7,10 +7,8 @@ load_dotenv()
 
 api_key = os.getenv("EXA_API_KEY")
 
-if not api_key:
-    raise ValueError("EXA_API_KEY not found in .env")
-
-exa = Exa(api_key=api_key)
+# Optional: without an Exa key (the deployed core has none) search uses Wikipedia.
+exa = Exa(api_key=api_key) if api_key else None
 
 HEADERS = {
     "User-Agent": "OrionAgent/1.0 (learning project)"
@@ -96,9 +94,9 @@ def simple_search(query):
 
 def search(query, deep=True):
     """
-    Try Exa first; fall back to Wikipedia if Exa fails.
+    Try Exa first; fall back to Wikipedia if Exa fails or has no key.
     """
-    if deep:
+    if deep and exa is not None:
         try:
             return deep_search(query)
         except Exception as e:

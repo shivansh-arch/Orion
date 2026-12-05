@@ -1,0 +1,15 @@
+# What the deployed API (api/server.py) needs, and nothing else: Render's free
+# tier has 512 MB. The full requirements.txt adds the local CLI, Streamlit UI,
+# voice and test packages.
+openai
+exa-py
+requests
+beautifulsoup4
+python-dotenv
+httpx
+pydantic
+fastapi
+uvicorn
+trafilatura
+rich
+pymongo
