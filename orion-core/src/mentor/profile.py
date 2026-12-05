@@ -200,7 +200,7 @@ def build_profile(db, user_id, llm=None):
     if repos and commits:
         if llm is None:
             from src.client import OrionClient
-            llm = OrionClient()
+            llm = OrionClient.from_env()
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},

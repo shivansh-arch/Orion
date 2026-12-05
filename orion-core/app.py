@@ -25,7 +25,7 @@ st.caption("Think • Plan • Delegate")
 
 @st.cache_resource
 def load():
-    client = OrionClient()
+    client = OrionClient.from_env()
     orchestrator = Orchestrator(client)
     planner = Planner(client)
     return orchestrator, planner

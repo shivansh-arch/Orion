@@ -84,7 +84,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-client = OrionClient()
+client = OrionClient.from_env()
 orchestrator = Orchestrator(client)
 
 _indexes_ready = False

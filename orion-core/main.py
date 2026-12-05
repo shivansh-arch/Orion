@@ -19,7 +19,7 @@ def print_result(result):
 
 
 def main():
-    client = OrionClient()
+    client = OrionClient.from_env()
     orchestrator = Orchestrator(client, enable_content_routes=True)
     planner = Planner(client)
 

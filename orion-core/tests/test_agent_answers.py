@@ -26,6 +26,7 @@ class FakeCompletions:
 
 def client_with(*replies):
     client = OrionClient.__new__(OrionClient)
+    client.provider = "groq"
     client.model = "test-model"
     completions = FakeCompletions(*replies)
     client.client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
