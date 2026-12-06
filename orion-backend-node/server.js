@@ -13,6 +13,8 @@ const { serveWebClient } = require("./lib/webClient");
 const authRoutes = require("./routes/auto");
 const { createGithubRouter } = require("./routes/github");
 const { createMentorRouter } = require("./routes/mentor");
+const { createAiSettingsRouter } = require("./routes/aiSettings");
+const { createAiStore } = require("./lib/aiSettings");
 const { createSignInRouter } = require("./routes/signIn");
 const { githubConfig } = require("./lib/githubOAuth");
 const { signInConfig } = require("./lib/signInProviders");
@@ -55,7 +57,12 @@ if (!ORION_BACKEND_URL) {
     console.log("AI is off: ORION_BACKEND_URL is not set.");
 } else if (!process.env.ORION_INTERNAL_KEY) {
     throw new Error("ORION_INTERNAL_KEY environment variable is missing.");
+} else if (!process.env.AI_KEY_SECRET) {
+    throw new Error("AI_KEY_SECRET environment variable is missing.");
 }
+
+// Users' own AI keys, encrypted with AI_KEY_SECRET (lib/aiSettings.js).
+const aiStore = createAiStore({ secret: process.env.AI_KEY_SECRET });
 
 // ---------- MongoDB ----------
 mongoose
@@ -112,6 +119,14 @@ app.use("/github", createGithubRouter({
     internalKey: process.env.ORION_INTERNAL_KEY,
     // A full sync costs ~140 GitHub requests and an LLM call: 3 per 15 minutes per user.
     syncLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 3, keyGenerator: (req) => req.user.id }),
+}));
+
+// Settings → AI model. Each save tests the key with two tiny calls on it.
+app.use("/settings/ai", createAiSettingsRouter({
+    coreUrl: ORION_BACKEND_URL,
+    internalKey: process.env.ORION_INTERNAL_KEY,
+    store: aiStore,
+    limiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 10, keyGenerator: (req) => req.user.id }),
 }));
 
 // Every mentor step is an LLM call: 20 per minute per user, like chat.
