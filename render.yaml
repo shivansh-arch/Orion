@@ -1,8 +1,10 @@
-# Render Blueprint: Orion as one web service (Node serving the built web client
-# and the API on one origin). Setup steps: README, "Deploy to Render".
+# Render Blueprint: Orion as two web services.
+#   orion       Node: the built web client and the API on one origin.
+#   orion-core  Python: the AI agents and the mentor, called only by Node.
+# Setup steps: README, "Deploy to Render".
 #
-# No owner AI key and no Python core URL are ever set here, so chat, GitHub
-# sync and the mentor answer "ai_off" until users can bring their own API key
+# No owner AI or search key is ever set here: every AI request runs on the
+# user's own provider and key from Settings → AI model
 # (test/renderBlueprint.test.js fails if one is added).
 services:
   - type: web
@@ -27,9 +29,23 @@ services:
         generateValue: true
       - key: GITHUB_TOKEN_KEY
         generateValue: true
+      # Encrypts users' own AI keys (lib/aiSettings.js).
+      - key: AI_KEY_SECRET
+        generateValue: true
+
+      # The same value as orion-core's: Node proves itself to the core with it.
+      - key: ORION_INTERNAL_KEY
+        fromService:
+          type: web
+          name: orion-core
+          envVarKey: ORION_INTERNAL_KEY
 
       # Entered in the Render dashboard when the Blueprint is created.
       - key: MONGO_URI
+        sync: false
+      # orion-core's https://….onrender.com address, once it is Live. Free
+      # services can't use Render's private network, so this is its public URL.
+      - key: ORION_BACKEND_URL
         sync: false
       - key: OAUTH_REDIRECT_BASE
         sync: false
@@ -47,4 +63,26 @@ services:
       - key: GITHUB_LOGIN_CLIENT_ID
         sync: false
       - key: GITHUB_LOGIN_CLIENT_SECRET
+        sync: false
+
+  - type: web
+    name: orion-core
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    rootDir: orion-core
+    # Only what the API imports, to fit the free plan's 512 MB.
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn api.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.10.10"
+      # Every route but / answers 401 without it; Node gets the same value.
+      - key: ORION_INTERNAL_KEY
+        generateValue: true
+      # Exactly the same Atlas string as orion's, ending in /orion.
+      - key: MONGO_URI
         sync: false

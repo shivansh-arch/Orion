@@ -6,6 +6,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+// The core's own service entry (Node's fromService block also names it).
+const CORE_SERVICE = /^ {4}name: orion-core\b/m;
 const blueprint = () => fs.readFileSync(path.join(__dirname, "..", "..", "render.yaml"), "utf8");
 
 test("render.yaml builds the web client and starts Node", () => {
@@ -39,9 +41,38 @@ test("every other secret is entered in the Render dashboard, never in git", () =
     }
 });
 
-test("the deployed service never gets an owner AI key or a Python core", () => {
+test("no owner AI or search key is ever in render.yaml", () => {
     const text = blueprint();
-    for (const key of ["ORION_BACKEND_URL", "GROQ_API_KEY", "EXA_API_KEY"]) {
+    for (const key of ["GROQ_API_KEY", "EXA_API_KEY", "ORION_SANDBOX"]) {
         assert.ok(!text.includes(key), `${key} must not be in render.yaml`);
     }
+});
+
+test("the Python core service is described", () => {
+    const text = blueprint();
+    const core = text.slice(text.search(CORE_SERVICE));
+    assert.ok(CORE_SERVICE.test(text));
+    for (const line of [
+        "runtime: python",
+        "plan: free",
+        "region: singapore",
+        "rootDir: orion-core",
+        "buildCommand: pip install -r requirements-api.txt",
+        "startCommand: uvicorn api.server:app --host 0.0.0.0 --port $PORT",
+        "healthCheckPath: /",
+    ]) {
+        assert.ok(core.includes(line), line);
+    }
+    assert.match(core, /- key: PYTHON_VERSION\s+value: "?3\.10\.10"?/);
+    assert.match(core, /- key: ORION_INTERNAL_KEY\s+generateValue: true\b/);
+    assert.match(core, /- key: MONGO_URI\s+sync: false\b/);
+});
+
+test("Node reaches the core with a dashboard URL and the core's own internal key", () => {
+    const text = blueprint();
+    const node = text.slice(0, text.search(CORE_SERVICE));
+    assert.match(node, /- key: ORION_BACKEND_URL\s+sync: false\b/);
+    assert.match(node, /- key: ORION_INTERNAL_KEY\s+fromService:\s+type: web\s+name: orion-core\s+envVarKey: ORION_INTERNAL_KEY/);
+    assert.match(node, /- key: AI_KEY_SECRET\s+generateValue: true\b/);
+    assert.equal((text.match(/ORION_BACKEND_URL/g) || []).length, 1, "ORION_BACKEND_URL is only ever entered in the dashboard");
 });

@@ -146,6 +146,7 @@ JWT_SECRET=any-long-random-string
 PORT=5000
 ORION_BACKEND_URL=http://127.0.0.1:8000
 ORION_INTERNAL_KEY=same-random-string-as-in-the-core-env
+AI_KEY_SECRET=32-random-bytes-in-base64   # encrypts users' own AI keys
 # GitHub connect (optional: without the first three, /github answers 503 and the rest works):
 GITHUB_CLIENT_ID=from-your-github-oauth-app
 GITHUB_CLIENT_SECRET=from-your-github-oauth-app
@@ -159,7 +160,7 @@ GITHUB_LOGIN_CLIENT_SECRET=from-your-second-github-oauth-app
 OAUTH_REDIRECT_BASE=http://localhost:5173
 ```
 
-`ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. **Leave it unset and AI is off:** chat, GitHub sync and the mentor answer `503` with `"code": "ai_off"` and a short notice, and save nothing. There is no localhost fallback; the deployed site runs this way until users can bring their own API key. The server refuses to start without `MONGO_URI` and `JWT_SECRET`, and without `ORION_INTERNAL_KEY` when `ORION_BACKEND_URL` is set.
+`ORION_BACKEND_URL` is the base URL of the Python API — the Node server appends `/agent/run` itself, so don't include it. **Leave it unset and AI is off:** chat, GitHub sync and the mentor answer `503` with `"code": "ai_off"` and a short notice, and save nothing. There is no localhost fallback. **With it set, each user brings their own key:** in Settings → AI model they pick Groq, OpenAI or OpenRouter, a model ID and their API key. Orion tests it with two tiny calls, stores it encrypted with `AI_KEY_SECRET`, and sends it to the Python core with each of that user's requests; users without a key get `409` with `"code": "no_ai_key"`. The Python API never reads `GROQ_API_KEY` (only the local CLI does). The server refuses to start without `MONGO_URI` and `JWT_SECRET`, and without `ORION_INTERNAL_KEY` and `AI_KEY_SECRET` when `ORION_BACKEND_URL` is set.
 
 `ORION_INTERNAL_KEY` is a shared secret: Node sends it with every request and the Python API rejects calls without it, so nobody can skip Node's login by calling the Python API directly. Use the same value in both files — generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
@@ -241,23 +242,24 @@ cd orion-frontend && npm test               # Frontend: escaping and page helper
 
 ## Deploy to Render
 
-The deployed site is one Render web service. Node serves the built web client and the API from one `https://<service>.onrender.com` address, with MongoDB Atlas as the database. `render.yaml` describes the service; secrets are never in git.
+The deployed site is two Render web services: `orion` (Node serves the built web client and the API from one `https://<service>.onrender.com` address) and `orion-core` (the Python AI core, called only by Node with the internal key). MongoDB Atlas is the database. `render.yaml` describes both; secrets are never in git.
 
-**No owner AI key is ever set there.** Without a Python core URL, chat, GitHub sync and the mentor answer *"Orion's AI isn't switched on yet…"* until users can bring their own API key. The free plan sleeps after 15 minutes idle, so the first visit after that takes about a minute.
+**No owner AI key is ever set there.** Every AI request runs on the user's own provider and key from Settings → AI model. The free plan sleeps after 15 minutes idle, so the first visit after that takes about a minute (and the first AI reply can take another minute while `orion-core` wakes up).
 
 1. **MongoDB Atlas**
    - Create a free M0 cluster (AWS, Singapore, next to Render's region).
    - Create a database user with a generated password.
    - Under Network Access, allow `0.0.0.0/0`: Render's free plan has no fixed IP, so the long random password is what protects the database.
-   - Copy the connection string and add `/orion` as the database name: `mongodb+srv://<user>:<password>@<cluster>/orion?retryWrites=true&w=majority`.
+   - Copy the connection string and add `/orion` as the database name: `mongodb+srv://<user>:<password>@<cluster>/orion?retryWrites=true&w=majority`. Without it Node would use a database called `test` and Python one called `orion`, and they would not see each other's data.
 2. **Render**
    - New → Blueprint, then pick this repository. Render reads `render.yaml` and asks for the values marked `sync: false`.
-   - `MONGO_URI`: the Atlas string from step 1.
+   - `MONGO_URI` (asked for both services): the same Atlas string from step 1, ending in `/orion`.
+   - `ORION_BACKEND_URL`: leave it empty at first; once `orion-core` is Live, set it to that service's `https://<core>.onrender.com` address and save.
    - `OAUTH_REDIRECT_BASE`: `https://<service>.onrender.com`.
    - `GITHUB_REDIRECT_URI`: `https://<service>.onrender.com/github/callback`.
    - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and the GitHub values: from steps 3 and 4.
    - Leave `GITHUB_LOGIN_*` empty to hide "Continue with GitHub".
-   - `JWT_SECRET` and `GITHUB_TOKEN_KEY` are generated by Render.
+   - `JWT_SECRET`, `GITHUB_TOKEN_KEY`, `AI_KEY_SECRET` and the core's `ORION_INTERNAL_KEY` are generated by Render; `orion` reads the internal key from `orion-core`.
 3. **Google**
    - In Google Cloud Console → Credentials, open the OAuth client and add the redirect URI `https://<service>.onrender.com/auth/google/callback`.
    - Then publish the app: Audience (or OAuth consent screen) → Publish. While it's in Testing, only listed test users can sign in.
@@ -266,7 +268,9 @@ The deployed site is one Render web service. Node serves the built web client an
    - For "Continue with GitHub", create another one with callback `…/auth/github/callback`.
    - A GitHub OAuth App has only one callback URL, so the local apps can't be reused.
 5. **Deploy**
-   - Push to `main`. Render builds the web client, installs Node's dependencies and starts `node orion-backend-node/server.js`, then checks `/health`.
+   - Push to `main`. Render builds the web client, installs Node's dependencies and starts `node orion-backend-node/server.js`, then checks `/health`. `orion-core` installs `requirements-api.txt` and starts uvicorn, then checks `/`.
+   - Code running stays off there: the free plan has no Docker, and the code runner refuses to run without it. Never set `ORION_SANDBOX=local` on Render.
+   - Users then add their own key in Settings → AI model.
 
 ## Developer Mentor
 
@@ -287,8 +291,8 @@ The older content agent (`orion-core/src/content_agent/`, GitHub activity → so
 - **The built frontend is served by Node.** In production Node serves `orion-frontend/dist` on the same origin as the API; in development the Vite proxy does that job.
 - **The CSP is also an HTTP header.** Node sends it on every response with `frame-ancestors 'none'` (`lib/securityHeaders.js`); the `<meta>` tag stays for the Vite dev server, and a test keeps the two in step. It doesn't report violations yet. Styles still allow `'unsafe-inline'` because of a few inline `style=` attributes.
 - **One shared Groq key.** The free tier allows about 8,000 tokens per minute for everyone together; the plan is for each user to bring their own key.
-- **AI is off on the deployed site** until users can bring their own API key; the Python core isn't deployed yet.
-- **Next up:** bring-your-own-key, then deploying the Python core.
+- **Bring your own key:** each user's own Groq, OpenAI or OpenRouter key and model, tested before saving and stored encrypted; the Python core is deployed as its own Render service.
+- **Next up:** Claude as a provider (through the official Anthropic SDK).
 
 ## Learn more
 
