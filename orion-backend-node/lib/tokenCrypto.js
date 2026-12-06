@@ -6,7 +6,7 @@ const IV_BYTES = 12;
 function loadKey(keyB64) {
     const key = Buffer.from(keyB64 || "", "base64");
     if (key.length !== 32) {
-        throw new Error("GITHUB_TOKEN_KEY must be 32 bytes, base64-encoded.");
+        throw new Error("Encryption key must be 32 bytes, base64-encoded.");
     }
     return key;
 }
