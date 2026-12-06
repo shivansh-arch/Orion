@@ -54,7 +54,7 @@ function createAiStore({ secret }) {
                     keyCipher: encryptToken(key, secret),
                     keyLast4: key.slice(-4),
                 },
-                { upsert: true, new: true, runValidators: true },
+                { upsert: true, returnDocument: "after", runValidators: true },
             ).lean();
             return describeDoc(doc);
         },
