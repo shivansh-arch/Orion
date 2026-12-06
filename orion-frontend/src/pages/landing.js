@@ -1,4 +1,5 @@
 import { navigate } from '../router.js';
+import { themeToggleHtml } from '../theme/theme.js';
 
 export function render() {
   return `
@@ -18,7 +19,7 @@ export function render() {
         <span class="material-symbols-outlined text-[20px] text-on-surface-variant">search</span>
         <input class="bg-transparent border-none focus:ring-0 text-sm w-32 placeholder:text-outline" placeholder="Search resources..." type="text" />
       </div>
-      <button class="material-symbols-outlined p-2 text-on-surface-variant hover:text-primary transition-all">notifications</button>
+      ${themeToggleHtml()}
       <div class="flex items-center gap-3 ml-2">
         <button id="nav-login" class="text-on-surface-variant font-medium hover:text-primary transition-all">Login</button>
         <button id="nav-get-started" class="bg-primary text-on-primary px-6 py-2 rounded-full font-semibold active:opacity-80 transition-all">Get Started</button>
@@ -31,7 +32,7 @@ export function render() {
   <!-- Hero Background Decor -->
   <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[800px] overflow-hidden -z-10 pointer-events-none">
     <div class="ethereal-glow absolute top-[-20%] left-[-10%] w-[600px] h-[600px]"></div>
-    <div class="ethereal-glow absolute bottom-[20%] right-[-10%] w-[500px] h-[500px]" style="background: radial-gradient(circle, rgba(93, 230, 255, 0.1) 0%, transparent 70%);"></div>
+    <div class="ethereal-glow absolute bottom-[20%] right-[-10%] w-[500px] h-[500px]" style="background: radial-gradient(circle, rgb(var(--c-secondary) / 0.1) 0%, transparent 70%);"></div>
   </div>
 
   <!-- Hero Section -->
@@ -51,7 +52,7 @@ export function render() {
       <button id="hero-get-started" class="shimmer-btn bg-primary text-on-primary font-bold px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-transform hover:scale-105 active:scale-95 shadow-lg shadow-primary/20">
         Get Started <span class="material-symbols-outlined">arrow_forward</span>
       </button>
-      <button class="glass-card hover:bg-white/5 text-on-surface font-medium px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-all border border-white/10">
+      <button class="glass-card hover:bg-tint/5 text-on-surface font-medium px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-all border border-tint/10">
         <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_arrow</span> Watch Demo
       </button>
     </div>
@@ -105,7 +106,7 @@ export function render() {
   <!-- Capability Showcase -->
   <section class="py-32 bg-surface-container-lowest relative overflow-hidden">
     <div class="absolute inset-0 opacity-10">
-      <div class="absolute top-0 left-0 w-full h-full" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 40px 40px;"></div>
+      <div class="absolute top-0 left-0 w-full h-full" style="background-image: radial-gradient(circle at 2px 2px, rgb(var(--c-tint)) 1px, transparent 0); background-size: 40px 40px;"></div>
     </div>
     <div class="max-w-container-max mx-auto px-margin-desktop grid md:grid-cols-2 gap-20 items-center">
       <div>
@@ -138,8 +139,8 @@ export function render() {
         <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-[3rem] rotate-3 blur-2xl"></div>
         <div class="relative w-full h-full glass-card rounded-[3rem] flex items-center justify-center p-8 overflow-hidden">
           <div class="absolute inset-0 flex items-center justify-center opacity-50">
-            <div class="w-64 h-64 border border-white/10 rounded-full animate-pulse"></div>
-            <div class="absolute w-48 h-48 border border-white/5 rounded-full animate-ping"></div>
+            <div class="w-64 h-64 border border-tint/10 rounded-full animate-pulse"></div>
+            <div class="absolute w-48 h-48 border border-tint/5 rounded-full animate-ping"></div>
           </div>
         </div>
       </div>
@@ -154,7 +155,7 @@ export function render() {
       <p class="text-on-surface-variant text-body-lg mb-10 max-w-xl mx-auto">Join the elite cohort of engineers and creators already building with Orion AI.</p>
       <div class="flex flex-col sm:flex-row gap-4 justify-center">
         <button id="cta-create-account" class="bg-on-surface text-background font-bold px-12 py-4 rounded-xl hover:opacity-90 transition-all">Create Account</button>
-        <button class="border border-white/10 px-12 py-4 rounded-xl hover:bg-white/5 transition-all">Talk to Sales</button>
+        <button class="border border-tint/10 px-12 py-4 rounded-xl hover:bg-tint/5 transition-all">Talk to Sales</button>
       </div>
     </div>
   </section>
@@ -174,10 +175,10 @@ export function render() {
       <a class="text-on-surface-variant font-label-sm text-label-sm hover:text-primary transition-colors underline uppercase tracking-widest" href="#">Status</a>
     </div>
     <div class="flex gap-4">
-      <button class="w-10 h-10 rounded-full border border-white/5 flex items-center justify-center hover:bg-white/5 transition-all">
+      <button class="w-10 h-10 rounded-full border border-tint/5 flex items-center justify-center hover:bg-tint/5 transition-all">
         <span class="material-symbols-outlined text-[20px]">public</span>
       </button>
-      <button class="w-10 h-10 rounded-full border border-white/5 flex items-center justify-center hover:bg-white/5 transition-all">
+      <button class="w-10 h-10 rounded-full border border-tint/5 flex items-center justify-center hover:bg-tint/5 transition-all">
         <span class="material-symbols-outlined text-[20px]">terminal</span>
       </button>
     </div>

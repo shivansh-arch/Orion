@@ -4,9 +4,13 @@
 /* ===== Orion Design System — Consolidated Styles ===== */
 
 /* --- Base --- */
+/* Colours come from src/theme/palette.js; shadows are softer on light backgrounds. */
+:root { --shadow-alpha: 0.12; }
+.dark { --shadow-alpha: 0.5; }
+
 body {
-  background-color: #0A0A0A;
-  color: #e5e2e1;
+  background-color: rgb(var(--c-background));
+  color: rgb(var(--c-on-surface));
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -17,45 +21,45 @@ body {
 
 /* --- Glass Panels --- */
 .glass-panel {
-  background: rgba(18, 18, 18, 0.8);
+  background: rgb(var(--c-surface-container-low) / 0.8);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--c-tint) / 0.1);
 }
 
 .glass-panel-deep {
-  background: rgba(18, 18, 18, 0.7);
+  background: rgb(var(--c-surface-container-low) / 0.7);
   backdrop-filter: blur(40px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgb(var(--c-tint) / 0.1);
+  box-shadow: 0 20px 50px rgb(var(--c-shadow) / var(--shadow-alpha));
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgb(var(--c-tint) / 0.03);
+  border: 1px solid rgb(var(--c-tint) / 0.05);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .glass-card:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--c-tint) / 0.05);
+  border-color: rgb(var(--c-tint) / 0.1);
 }
 
 /* --- Effects --- */
 .ai-glow {
-  box-shadow: 0 0 40px -10px rgba(192, 193, 255, 0.2);
+  box-shadow: 0 0 40px -10px rgb(var(--c-primary) / 0.2);
 }
 
 .input-glow:focus-within {
-  box-shadow: 0 0 15px rgba(192, 193, 255, 0.2);
+  box-shadow: 0 0 15px rgb(var(--c-primary) / 0.2);
 }
 
 .glow-hover:hover {
-  box-shadow: 0 0 20px rgba(192, 193, 255, 0.15);
+  box-shadow: 0 0 20px rgb(var(--c-primary) / 0.15);
 }
 
 .ethereal-glow {
   filter: blur(120px);
-  background: radial-gradient(circle, rgba(73, 75, 214, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, rgb(var(--c-inverse-primary) / 0.15) 0%, transparent 70%);
 }
 
 /* --- Scrollbar --- */
@@ -66,7 +70,7 @@ body {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--c-tint) / 0.1);
   border-radius: 10px;
 }
 
@@ -80,7 +84,7 @@ body {
   display: inline-block;
   width: 8px;
   height: 18px;
-  background: #c0c1ff;
+  background: rgb(var(--c-primary));
   margin-left: 4px;
   vertical-align: middle;
   animation: cursor-blink 1s step-end infinite;
@@ -97,8 +101,8 @@ body {
 
 .animated-grid {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    linear-gradient(rgb(var(--c-tint) / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--c-tint) / 0.03) 1px, transparent 1px);
   background-size: 40px 40px;
   mask-image: radial-gradient(ellipse at center, black, transparent 80%);
 }
@@ -118,7 +122,7 @@ body {
   left: -50%;
   width: 200%;
   height: 200%;
-  background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+  background: linear-gradient(45deg, transparent, rgb(var(--c-tint) / 0.1), transparent);
   transform: rotate(45deg);
   animation: shimmer 3s infinite;
 }
@@ -136,14 +140,14 @@ body {
   width: 36px;
   height: 20px;
   appearance: none;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--c-tint) / 0.1);
   border-radius: 999px;
   position: relative;
   cursor: pointer;
   transition: background 0.3s ease;
 }
 .custom-switch:checked {
-  background: #8083ff;
+  background: rgb(var(--c-primary));
 }
 .custom-switch::before {
   content: '';
@@ -153,7 +157,7 @@ body {
   border-radius: 50%;
   top: 3px;
   left: 3px;
-  background: #e5e2e1;
+  background: rgb(var(--c-primary-fixed));
   transition: transform 0.3s ease;
 }
 .custom-switch:checked::before {
@@ -183,7 +187,7 @@ body {
 .chat-markdown li { margin-bottom: 0.25em; }
 .chat-markdown code {
   font-family: 'Geist Mono', monospace;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--c-tint) / 0.05);
   padding: 0.15em 0.4em;
   border-radius: 4px;
   font-size: 0.9em;
@@ -198,13 +202,13 @@ body {
   border-radius: 0;
 }
 .chat-markdown a {
-  color: #c0c1ff;
+  color: rgb(var(--c-primary));
   text-decoration: underline;
 }
 .chat-markdown blockquote {
-  border-left: 3px solid rgba(192, 193, 255, 0.3);
+  border-left: 3px solid rgb(var(--c-primary) / 0.3);
   padding-left: 1em;
-  color: #c7c4d7;
+  color: rgb(var(--c-on-surface-variant));
   margin-bottom: 0.75em;
 }
 .chat-markdown table {
@@ -214,11 +218,11 @@ body {
 }
 .chat-markdown th, .chat-markdown td {
   padding: 0.5em 1em;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgb(var(--c-tint) / 0.05);
   text-align: left;
 }
 .chat-markdown th {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--c-tint) / 0.03);
   font-weight: 600;
 }
 .chat-markdown strong { font-weight: 600; }
@@ -246,11 +250,39 @@ body {
 .md-inline p { margin: 0; }
 .md-inline p + p { margin-top: 0.5em; }
 .md-inline code {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--c-tint) / 0.08);
   padding: 0.1em 0.35em;
   border-radius: 4px;
   font-size: 0.9em;
 }
+
+
+/* --- Theme toggle (src/theme/theme.js): shows the theme you would switch to. --- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  color: rgb(var(--c-on-surface-variant));
+  transition: background 0.2s ease, color 0.2s ease, transform 0.3s ease;
+}
+.theme-toggle:hover { background: rgb(var(--c-tint) / 0.06); color: rgb(var(--c-primary)); }
+.theme-toggle:active { transform: rotate(30deg); }
+.theme-toggle:focus-visible { outline: 2px solid rgb(var(--c-primary)); outline-offset: 2px; }
+.theme-icon-light { display: none; }
+:root:not(.dark) .theme-icon-dark { display: none; }
+:root:not(.dark) .theme-icon-light { display: inline; }
+
+/* Colours ease over when the theme changes, not on every hover. */
+html.theme-changing, html.theme-changing * {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease !important;
+}
+
+/* Settings → Appearance: the tick shows only on the selected card. */
+.theme-choice .theme-choice-check { visibility: hidden; }
+.theme-choice[aria-pressed="true"] .theme-choice-check { visibility: visible; }
 
 /* Utilities last, so they win ties as they did with the CDN. */
 @tailwind utilities;

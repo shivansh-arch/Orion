@@ -201,7 +201,7 @@ export function suggestionsHtml(suggestions, md) {
     <h3 class="font-headline-md text-lg text-on-surface">${escapeHtml(s.name)}</h3>
     <div class="flex gap-2 text-xs">
       <span class="px-2 py-1 rounded bg-secondary/10 text-secondary">${escapeHtml(DIFFICULTY[s.difficulty] || s.difficulty)}</span>
-      <span class="px-2 py-1 rounded bg-white/5 text-on-surface-variant">${escapeHtml(s.timeEstimate)}</span>
+      <span class="px-2 py-1 rounded bg-tint/5 text-on-surface-variant">${escapeHtml(s.timeEstimate)}</span>
     </div>
   </div>
   <div class="md-inline text-on-surface">${md(s.pitch)}</div>

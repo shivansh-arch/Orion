@@ -3,6 +3,7 @@ import { navigate } from '../router.js';
 import { githubStatus, githubSync, mentorAnswer, mentorRevise, mentorStart } from '../api.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { escapeHtml } from '../utils/html.js';
+import { themeToggleHtml } from '../theme/theme.js';
 import {
   MAX_ANSWER_CHARS,
   POLL_INTERVAL_MS,
@@ -16,8 +17,8 @@ import {
   syncErrorText,
 } from '../utils/githubView.js';
 
-const NAV = 'flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer';
-const NAV_ACTIVE = 'flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-white/5 rounded-lg group cursor-pointer';
+const NAV = 'flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer';
+const NAV_ACTIVE = 'flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-tint/5 rounded-lg group cursor-pointer';
 const BUTTON = 'px-6 py-2 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 const PRIMARY = `${BUTTON} bg-primary text-on-primary hover:opacity-90`;
 const OUTLINE = `${BUTTON} border border-outline-variant/30 hover:border-primary hover:text-primary`;
@@ -42,6 +43,7 @@ export function render() {
       <div class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium">
         <span class="material-symbols-outlined">account_circle</span><span class="truncate text-sm">${email}</span>
       </div>
+      <div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>${themeToggleHtml()}</div>
       <a id="profile-logout" class="${NAV}"><span class="material-symbols-outlined">logout</span><span>Logout</span></a>
     </div>
   </aside>

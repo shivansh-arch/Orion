@@ -6,6 +6,7 @@ import {
 import { AI_PROVIDERS, aiFormError, providerInfo, savedAiLabel } from '../utils/aiSettingsView.js';
 import { escapeHtml } from '../utils/html.js';
 import { connectErrorMessage, isGithubAuthorizeUrl, noticeHtml } from '../utils/githubView.js';
+import { setThemeChoice, themeChoice, themeToggleHtml } from '../theme/theme.js';
 import {
   SUCCESS_REASONS, isProviderAuthorizeUrl, providerLabel, signInMessage, signInMethodsHtml,
 } from '../utils/signInView.js';
@@ -21,22 +22,22 @@ export function render() {
       <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest mt-1 opacity-60">Computational Elegance</div>
     </div>
     <nav class="flex-1 px-4 space-y-1">
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="chat">
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="chat">
         <span class="material-symbols-outlined group-hover:text-primary">dashboard</span><span>Dashboard</span>
       </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
         <span class="material-symbols-outlined group-hover:text-primary">smart_toy</span><span>Agents</span>
       </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
         <span class="material-symbols-outlined group-hover:text-primary">memory</span><span>Memory</span>
       </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
         <span class="material-symbols-outlined group-hover:text-primary">build</span><span>Tools</span>
       </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
+      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
         <span class="material-symbols-outlined group-hover:text-primary">person</span><span>My Profile</span>
       </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-white/5 rounded-lg group cursor-pointer" data-nav="settings">
+      <a class="flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-tint/5 rounded-lg group cursor-pointer" data-nav="settings">
         <span class="material-symbols-outlined">settings</span><span>Settings</span>
       </a>
     </nav>
@@ -44,7 +45,8 @@ export function render() {
       <div class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium">
         <span class="material-symbols-outlined">account_circle</span><span class="truncate text-sm">${email}</span>
       </div>
-      <a id="settings-logout" class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg cursor-pointer">
+      <div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>${themeToggleHtml()}</div>
+      <a id="settings-logout" class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg cursor-pointer">
         <span class="material-symbols-outlined">logout</span><span>Logout</span>
       </a>
     </div>
@@ -134,31 +136,25 @@ export function render() {
         <div id="github-body" class="text-on-surface-variant">Loading…</div>
       </section>
 
-      <!-- Appearance Section -->
-      <section class="space-y-6">
+      <!-- Appearance: light, dark, or follow the device (src/theme/theme.js) -->
+      <section class="glass-panel p-8 rounded-xl space-y-6">
         <div class="flex items-center gap-3">
           <span class="material-symbols-outlined text-primary">palette</span>
           <h2 class="font-headline-md text-headline-md">Appearance</h2>
         </div>
-        <div class="grid grid-cols-3 gap-4">
-          <button class="glass-card p-6 rounded-xl flex flex-col gap-4 border-primary ring-1 ring-primary">
-            <div class="w-full aspect-video bg-background rounded-lg border border-outline-variant/30 overflow-hidden relative">
-              <div class="absolute top-2 left-2 w-1/2 h-2 bg-primary/20 rounded-full"></div>
-              <div class="absolute top-6 left-2 w-1/3 h-1.5 bg-on-surface-variant/20 rounded-full"></div>
-              <div class="absolute bottom-2 right-2 w-4 h-4 rounded-full bg-primary/40"></div>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="font-medium text-primary">Deep Obsidian</span>
-              <span class="material-symbols-outlined text-primary text-[20px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-            </div>
+        <p class="text-on-surface-variant">Choose how Orion looks on this device. The sun/moon button in the sidebar switches it too.</p>
+        <div id="appearance-options" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <button type="button" data-theme-choice="dark" aria-pressed="false" class="theme-choice glass-card p-5 rounded-xl flex flex-col gap-4 text-left">
+            <span class="block w-full aspect-video rounded-lg border border-outline-variant/30" style="background:#131313"><span class="block m-2 w-1/2 h-2 rounded-full" style="background:#c0c1ff66"></span></span>
+            <span class="flex items-center justify-between font-medium"><span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">dark_mode</span>Dark</span><span class="theme-choice-check material-symbols-outlined text-primary text-[20px]">check_circle</span></span>
           </button>
-          <button class="glass-card p-6 rounded-xl flex flex-col gap-4">
-            <div class="w-full aspect-video bg-neutral-100 rounded-lg border border-outline-variant/30"></div>
-            <span class="font-medium text-on-surface-variant">Titanium Light</span>
+          <button type="button" data-theme-choice="light" aria-pressed="false" class="theme-choice glass-card p-5 rounded-xl flex flex-col gap-4 text-left">
+            <span class="block w-full aspect-video rounded-lg border border-outline-variant/30" style="background:#fbf8fd"><span class="block m-2 w-1/2 h-2 rounded-full" style="background:#494bd666"></span></span>
+            <span class="flex items-center justify-between font-medium"><span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">light_mode</span>Light</span><span class="theme-choice-check material-symbols-outlined text-primary text-[20px]">check_circle</span></span>
           </button>
-          <button class="glass-card p-6 rounded-xl flex flex-col gap-4">
-            <div class="w-full aspect-video bg-gradient-to-br from-background to-primary/20 rounded-lg border border-outline-variant/30"></div>
-            <span class="font-medium text-on-surface-variant">Nebula Dynamic</span>
+          <button type="button" data-theme-choice="system" aria-pressed="false" class="theme-choice glass-card p-5 rounded-xl flex flex-col gap-4 text-left">
+            <span class="block w-full aspect-video rounded-lg border border-outline-variant/30" style="background:linear-gradient(135deg,#131313 50%,#fbf8fd 50%)"></span>
+            <span class="flex items-center justify-between font-medium"><span class="flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">contrast</span>System</span><span class="theme-choice-check material-symbols-outlined text-primary text-[20px]">check_circle</span></span>
           </button>
         </div>
       </section>
@@ -256,6 +252,7 @@ export function init() {
   });
   document.getElementById('settings-logout')?.addEventListener('click', logout);
   document.getElementById('danger-logout')?.addEventListener('click', logout);
+  initAppearance();
   initAiModel();
   initSignInMethods();
   return initGithub();
@@ -492,4 +489,37 @@ function initGithub() {
   return () => {
     alive = false;
   };
+}
+
+function initAppearance() {
+  const options = document.getElementById('appearance-options');
+  if (!options) return;
+
+  function showChoice() {
+    const choice = themeChoice();
+    for (const button of options.querySelectorAll('[data-theme-choice]')) {
+      const selected = button.dataset.themeChoice === choice;
+      button.setAttribute('aria-pressed', String(selected));
+      button.classList.toggle('ring-2', selected);
+      button.classList.toggle('ring-primary', selected);
+    }
+  }
+
+  options.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-theme-choice]');
+    if (!button) return;
+    setThemeChoice(button.dataset.themeChoice);
+    showChoice();
+  });
+
+  // The sidebar toggle (main.js) changes the theme too; drop the listener once this page is gone.
+  function onThemeChange() {
+    if (!document.body.contains(options)) {
+      document.removeEventListener('orion:themechange', onThemeChange);
+      return;
+    }
+    showChoice();
+  }
+  document.addEventListener('orion:themechange', onThemeChange);
+  showChoice();
 }

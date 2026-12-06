@@ -3,6 +3,7 @@ import { getUserEmail, logout } from '../auth.js';
 import { navigate } from '../router.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { chatErrorText, pickAnswer } from '../utils/answer.js';
+import { themeToggleHtml } from '../theme/theme.js';
 
 let currentConversationId = null;
 let conversations = [];
@@ -28,22 +29,22 @@ export function render() {
       '</div>' +
       '<div id="conversation-list" class="flex-1 overflow-y-auto custom-scrollbar px-4 space-y-1 mb-4"></div>' +
       '<nav class="px-4 space-y-1 border-t border-outline-variant/10 pt-4">' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-2 border-primary bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="chat">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-2 border-primary bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="chat">' +
           '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">dashboard</span><span>Dashboard</span>' +
         '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
           '<span class="material-symbols-outlined">smart_toy</span><span>Agents</span>' +
         '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
           '<span class="material-symbols-outlined">memory</span><span>Memory</span>' +
         '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
           '<span class="material-symbols-outlined">build</span><span>Tools</span>' +
         '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="profile">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="profile">' +
           '<span class="material-symbols-outlined">person</span><span>My Profile</span>' +
         '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer" data-nav="settings">' +
+        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="settings">' +
           '<span class="material-symbols-outlined">settings</span><span>Settings</span>' +
         '</a>' +
       '</nav>' +
@@ -52,7 +53,8 @@ export function render() {
           '<span class="material-symbols-outlined">account_circle</span>' +
           '<span class="text-sm truncate">' + _escapeHtml(email) + '</span>' +
         '</div>' +
-        '<a id="logout-btn" class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 cursor-pointer">' +
+        '<div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>' + themeToggleHtml() + '</div>' +
+        '<a id="logout-btn" class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer">' +
           '<span class="material-symbols-outlined">logout</span><span>Logout</span>' +
         '</a>' +
       '</div>' +
@@ -70,6 +72,7 @@ export function render() {
           '<span id="conversation-title" class="text-on-surface-variant font-label-sm">New Conversation</span>' +
         '</div>' +
         '<div class="flex items-center gap-4">' +
+          themeToggleHtml() +
           '<button id="mobile-menu-btn" class="lg:hidden material-symbols-outlined text-on-surface-variant hover:text-primary cursor-pointer transition-all">menu</button>' +
         '</div>' +
       '</header>' +
@@ -121,7 +124,7 @@ export function render() {
           '<span id="agent-status" class="text-xs text-secondary font-bold">READY</span>' +
         '</div>' +
         '<div class="w-full h-1 bg-outline-variant/20 rounded-full overflow-hidden">' +
-          '<div id="agent-progress" class="w-0 h-full bg-primary shadow-[0_0_8px_rgba(192,193,255,0.5)] transition-all duration-500"></div>' +
+          '<div id="agent-progress" class="w-0 h-full bg-primary shadow-[0_0_8px_rgb(var(--c-primary)/0.5)] transition-all duration-500"></div>' +
         '</div>' +
       '</div>' +
     '</aside>' +
@@ -281,7 +284,7 @@ export function init() {
       ? '<span class="material-symbols-outlined text-on-surface-variant">person</span>'
       : '<span class="material-symbols-outlined text-primary" style="font-variation-settings: \'FILL\' 1;">auto_awesome</span>';
     const avatarClass = isUser
-      ? 'bg-surface-container-high border border-white/5'
+      ? 'bg-surface-container-high border border-tint/5'
       : 'bg-primary/10 border border-primary/20 ai-glow';
     const nameClass = isUser ? 'text-on-surface-variant' : 'text-primary font-semibold';
     const name = isUser ? 'You' : 'Orion AI';
@@ -339,8 +342,8 @@ export function init() {
     conversationList.innerHTML = '';
     conversations.forEach(c => {
       const item = document.createElement('div');
-      item.className = 'conversation-item flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-white/5 transition-colors group ' +
-        (c._id === currentConversationId ? 'bg-white/5 text-on-surface' : 'text-on-surface-variant');
+      item.className = 'conversation-item flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-tint/5 transition-colors group ' +
+        (c._id === currentConversationId ? 'bg-tint/5 text-on-surface' : 'text-on-surface-variant');
       item.dataset.id = c._id;
       item.innerHTML =
         '<span class="material-symbols-outlined text-sm flex-shrink-0">chat_bubble</span>' +
@@ -367,10 +370,10 @@ export function init() {
   function highlightActiveConversation(id) {
     conversationList.querySelectorAll('.conversation-item').forEach(el => {
       if (el.dataset.id === id) {
-        el.classList.add('bg-white/5', 'text-on-surface');
+        el.classList.add('bg-tint/5', 'text-on-surface');
         el.classList.remove('text-on-surface-variant');
       } else {
-        el.classList.remove('bg-white/5', 'text-on-surface');
+        el.classList.remove('bg-tint/5', 'text-on-surface');
         el.classList.add('text-on-surface-variant');
       }
     });
@@ -410,18 +413,18 @@ export function init() {
     });
 
     const toolsHtml = toolsUsed
-      .map(t => '<span class="px-2 py-1 rounded bg-black/30 border border-white/5 text-[10px] text-on-surface-variant">' + _escapeHtml(t) + '</span>')
+      .map(t => '<span class="px-2 py-1 rounded bg-surface-container-lowest/60 border border-tint/5 text-[10px] text-on-surface-variant">' + _escapeHtml(t) + '</span>')
       .join('');
 
     let html =
       '<section>' +
         '<h3 class="text-xs text-on-surface-variant/50 uppercase font-bold tracking-tighter mb-4">Compute Metrics</h3>' +
         '<div class="grid grid-cols-2 gap-3">' +
-          '<div class="p-3 rounded-xl bg-surface-container-high border border-white/5">' +
+          '<div class="p-3 rounded-xl bg-surface-container-high border border-tint/5">' +
             '<div class="text-[10px] text-on-surface-variant uppercase mb-1">Iterations</div>' +
             '<div class="text-lg font-code font-bold text-primary">' + iterations + '</div>' +
           '</div>' +
-          '<div class="p-3 rounded-xl bg-surface-container-high border border-white/5">' +
+          '<div class="p-3 rounded-xl bg-surface-container-high border border-tint/5">' +
             '<div class="text-[10px] text-on-surface-variant uppercase mb-1">Tools</div>' +
             '<div class="text-lg font-code font-bold text-secondary">' + toolsUsed.length + '</div>' +
           '</div>' +

@@ -7,10 +7,10 @@ const marked = new Marked({
   renderer: {
     code({ text, lang }) {
       const label = escapeHtml(lang || 'code');
-      return `<div class="code-block rounded-xl overflow-hidden border border-white/10 bg-black/40 font-code text-sm my-4">
-      <div class="flex items-center justify-between px-4 py-2 bg-white/5 border-b border-white/5">
+      return `<div class="code-block rounded-xl overflow-hidden border border-tint/10 bg-surface-container-lowest font-code text-sm my-4">
+      <div class="flex items-center justify-between px-4 py-2 bg-tint/5 border-b border-tint/5">
         <span class="text-on-surface-variant text-xs">${label}</span>
-        <button type="button" class="copy-code-btn material-symbols-outlined text-sm text-on-surface-variant hover:text-white cursor-pointer">content_copy</button>
+        <button type="button" class="copy-code-btn material-symbols-outlined text-sm text-on-surface-variant hover:text-on-surface cursor-pointer">content_copy</button>
       </div>
       <pre class="p-4 text-secondary/80 overflow-x-auto"><code>${escapeHtml(text)}</code></pre>
     </div>`;
