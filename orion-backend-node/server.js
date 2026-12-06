@@ -15,6 +15,7 @@ const { createGithubRouter } = require("./routes/github");
 const { createMentorRouter } = require("./routes/mentor");
 const { createAiSettingsRouter } = require("./routes/aiSettings");
 const { createAiStore } = require("./lib/aiSettings");
+const { mongoConnectOptions } = require("./lib/mongoOptions");
 const { createSignInRouter } = require("./routes/signIn");
 const { githubConfig } = require("./lib/githubOAuth");
 const { signInConfig } = require("./lib/signInProviders");
@@ -66,9 +67,9 @@ const aiStore = createAiStore({ secret: process.env.AI_KEY_SECRET });
 
 // ---------- MongoDB ----------
 mongoose
-    .connect(process.env.MONGO_URI)
+    .connect(process.env.MONGO_URI, mongoConnectOptions(process.env.MONGO_URI))
     .then(() => {
-        console.log("✅ Connected to MongoDB");
+        console.log(`✅ Connected to MongoDB db=${mongoose.connection.name}`);
     })
     .catch((err) => {
         console.error("❌ MongoDB Connection Error:", err);
