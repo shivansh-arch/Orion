@@ -32,6 +32,9 @@ load_dotenv()
 INTERNAL_KEY = os.getenv("ORION_INTERNAL_KEY")
 if not INTERNAL_KEY:
     raise RuntimeError("ORION_INTERNAL_KEY is missing. Set the same value in orion-core/.env and orion-backend-node/.env.")
+# Fail at start, like the Node server, instead of on the first sync or mentor request.
+if not os.getenv("MONGO_URI"):
+    raise RuntimeError("MONGO_URI is missing. Use the same value as the Node backend (ending in /orion).")
 
 MAX_QUERY_CHARS = 2000
 MAX_HISTORY_MESSAGES = 20
@@ -101,6 +104,10 @@ def require_internal_key(x_orion_internal_key: str = Header(default="")):
 app = FastAPI(
     title="Orion API",
     version="1.0.0",
+    # Only Node calls this API; no public schema or docs pages.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 
