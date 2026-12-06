@@ -49,3 +49,8 @@ test("HSTS only in production", async () => {
     assert.equal((await headersFor(true)).get("strict-transport-security"), "max-age=15552000");
     assert.equal((await headersFor(false)).get("strict-transport-security"), null);
 });
+
+test("Express does not announce itself", async () => {
+    // x-powered-by tells attackers which framework to look up exploits for.
+    assert.equal((await headersFor(true)).get("x-powered-by"), null);
+});

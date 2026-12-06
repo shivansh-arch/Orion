@@ -26,6 +26,8 @@ function securityHeaders({ production }) {
         res.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        // Express adds "X-Powered-By: Express" before any middleware runs.
+        res.removeHeader("X-Powered-By");
         if (production) {
             res.setHeader("Strict-Transport-Security", HSTS);
         }
