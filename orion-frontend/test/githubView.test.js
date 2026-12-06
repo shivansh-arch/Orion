@@ -12,6 +12,7 @@ import {
   shouldPoll,
   statusHtml,
   suggestionsHtml,
+  syncErrorText,
 } from '../src/utils/githubView.js';
 import { hashParams, routePath } from '../src/router.js';
 import { mentorAnswer, mentorRevise } from '../src/api.js';
@@ -150,4 +151,16 @@ test('mentor calls refuse a session id that could change the request path', () =
     assert.throws(() => mentorAnswer(bad, 'x'), /Invalid session id/, bad);
     assert.throws(() => mentorRevise(bad, 'x'), /Invalid session id/, bad);
   }
+});
+
+test('a refused sync shows why, except when one is already running', () => {
+  assert.equal(syncErrorText({ ok: true, status: 202, data: { status: 'syncing' } }), null);
+  // The core's own 409: the page just shows the running sync.
+  assert.equal(syncErrorText({ ok: false, status: 409, data: { error: 'A sync is already running.' } }), null);
+  // No saved AI key is also a 409, and must not be swallowed.
+  const noKey = 'Add your AI provider and API key in Settings → AI model to start chatting.';
+  assert.equal(syncErrorText({ ok: false, status: 409, data: { error: noKey, code: 'no_ai_key' } }), noKey);
+  assert.equal(syncErrorText({ ok: false, status: 503, data: { error: "Orion's AI is switched off on this server.", code: 'ai_off' } }),
+    "Orion's AI is switched off on this server.");
+  assert.equal(syncErrorText({ ok: false, status: 502, data: {} }), "Couldn't start the sync. Please try again.");
 });

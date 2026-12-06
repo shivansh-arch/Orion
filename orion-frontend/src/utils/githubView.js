@@ -217,3 +217,12 @@ export function suggestionsHtml(suggestions, md) {
   </div>
 </article>`).join('');
 }
+
+// What to show after pressing Sync, or null. Only the core's "already running"
+// 409 is silent (the page then shows that sync); a 409 with a code, such as
+// no_ai_key, explains why nothing started.
+export function syncErrorText({ ok, status, data } = {}) {
+  if (ok) return null;
+  if (status === 409 && !data?.code) return null;
+  return data?.error || "Couldn't start the sync. Please try again.";
+}

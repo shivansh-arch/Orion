@@ -13,6 +13,7 @@ import {
   shouldPoll,
   statusHtml,
   suggestionsHtml,
+  syncErrorText,
 } from '../utils/githubView.js';
 
 const NAV = 'flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-white/5 transition-colors duration-200 rounded-lg group cursor-pointer';
@@ -156,11 +157,12 @@ export function init() {
     syncing = true;
     el('profile-sync').disabled = true;
     showNotice();
-    const { ok, status, data } = await githubSync();
+    const result = await githubSync();
     syncing = false;
     if (!alive) return;
-    if (!ok && status !== 409) {
-      showNotice('error', data.error || "Couldn't start the sync. Please try again.");
+    const error = syncErrorText(result);
+    if (error) {
+      showNotice('error', error);
     }
     refresh();
   });
