@@ -1,4 +1,5 @@
 import { getUserEmail, logout } from '../auth.js';
+import { initShell, mobileNavHtml, sidebarHtml, spaceBackdropHtml } from '../components/shell.js';
 import { hashParams, navigate } from '../router.js';
 import {
   currentAccount, getAiSettings, githubConnect, githubDisconnect, githubStatus, linkProvider, removeAiSettings, saveAiSettings, signInProviders, unlinkProvider,
@@ -6,7 +7,7 @@ import {
 import { AI_PROVIDERS, aiFormError, providerInfo, savedAiLabel } from '../utils/aiSettingsView.js';
 import { escapeHtml } from '../utils/html.js';
 import { connectErrorMessage, isGithubAuthorizeUrl, noticeHtml } from '../utils/githubView.js';
-import { setThemeChoice, themeChoice, themeToggleHtml } from '../theme/theme.js';
+import { setThemeChoice, themeChoice } from '../theme/theme.js';
 import {
   SUCCESS_REASONS, isProviderAuthorizeUrl, providerLabel, signInMessage, signInMethodsHtml,
 } from '../utils/signInView.js';
@@ -15,39 +16,11 @@ export function render() {
   const email = escapeHtml(getUserEmail());
   return `
 <div class="flex h-screen overflow-hidden">
-  <!-- Sidebar -->
-  <aside class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">
-    <div class="px-8 mb-12">
-      <div class="font-display-lg text-display-lg font-semibold tracking-tighter text-primary">Orion AI</div>
-      <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest mt-1 opacity-60">Research partner</div>
-    </div>
-    <nav class="flex-1 px-4 space-y-1">
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="chat">
-        <span class="material-symbols-outlined group-hover:text-primary">chat</span><span>Chat</span>
-      </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="agents">
-        <span class="material-symbols-outlined group-hover:text-primary">smart_toy</span><span>Agents</span>
-      </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
-        <span class="material-symbols-outlined group-hover:text-primary">person</span><span>My Profile</span>
-      </a>
-      <a class="flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-tint/5 rounded-lg group cursor-pointer" data-nav="settings">
-        <span class="material-symbols-outlined">settings</span><span>Settings</span>
-      </a>
-    </nav>
-    <div class="mt-auto px-4 space-y-1 border-t border-outline-variant/10 pt-6">
-      <div class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium">
-        <span class="material-symbols-outlined">account_circle</span><span class="truncate text-sm">${email}</span>
-      </div>
-      <div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>${themeToggleHtml()}</div>
-      <a id="settings-logout" class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg cursor-pointer">
-        <span class="material-symbols-outlined">logout</span><span>Logout</span>
-      </a>
-    </div>
-  </aside>
+  ${spaceBackdropHtml()}
+  ${sidebarHtml({ active: 'settings', email: getUserEmail() })}
 
   <!-- Main Content -->
-  <main class="flex-1 ml-0 lg:ml-[280px] overflow-y-auto px-margin-desktop py-margin-desktop bg-transparent scroll-smooth custom-scrollbar">
+  <main class="flex-1 ml-0 lg:ml-[280px] overflow-y-auto px-4 lg:px-margin-desktop py-margin-desktop pb-24 lg:pb-margin-desktop scroll-smooth custom-scrollbar">
     <div class="max-w-4xl mx-auto space-y-12 pb-32">
       <header class="space-y-2">
         <h1 class="font-display-lg text-display-lg text-on-surface">Configuration</h1>
@@ -98,7 +71,7 @@ export function render() {
           </label>
           <label class="flex flex-col gap-2 md:col-span-2">
             <span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">API key</span>
-            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" class="bg-surface-container-low border border-outline-variant/30 rounded-lg px-4 py-2 text-on-surface" />
+            <input id="ai-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="Paste your API key" class="secret-input bg-surface-container-low border border-outline-variant/30 rounded-lg px-4 py-2 text-on-surface" />
             <a id="ai-key-link" target="_blank" rel="noopener noreferrer" class="text-primary text-sm hover:underline"></a>
           </label>
           <div class="flex gap-3 md:col-span-2">
@@ -194,20 +167,22 @@ export function render() {
       </footer>
     </div>
   </main>
+  ${mobileNavHtml('settings')}
 </div>
   `;
 }
 
 export function init() {
-  document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', () => navigate('#/' + el.dataset.nav));
-  });
-  document.getElementById('settings-logout')?.addEventListener('click', logout);
+  const stopShell = initShell();
   document.getElementById('danger-logout')?.addEventListener('click', logout);
   initAppearance();
   initAiModel();
   initSignInMethods();
-  return initGithub();
+  const stopGithub = initGithub();
+  return () => {
+    stopShell();
+    stopGithub();
+  };
 }
 
 function initAiModel() {

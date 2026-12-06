@@ -9,7 +9,7 @@ const pages = readdirSync(PAGES).filter((f) => f.endsWith('.js'))
 // Ways a control gets its behaviour without an id of its own: shared handlers
 // (data-nav in each page, theme toggles in main.js, data-scroll on the homepage),
 // form submit, real links, or buttons built in code next to their listener.
-const WIRED = /\sid="|data-nav=|data-theme-toggle|data-theme-choice|data-scroll=|data-provider=|type="submit"|delete-conv-btn|copy-code-btn/;
+const WIRED = /\sid="|data-nav=|data-theme-toggle|data-theme-choice|data-scroll=|data-provider=|data-suggest=|type="submit"|delete-conv-btn|copy-code-btn/;
 
 test('no link goes nowhere', () => {
   for (const { file, text } of pages) {

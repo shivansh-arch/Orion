@@ -1,50 +1,16 @@
-import { getUserEmail, logout } from '../auth.js';
+import { getUserEmail } from '../auth.js';
+import { initShell, mobileNavHtml, sidebarHtml, spaceBackdropHtml } from '../components/shell.js';
 import { attachTilt } from '../utils/tilt.js';
 import { navigate } from '../router.js';
-import { themeToggleHtml } from '../theme/theme.js';
 
 export function render() {
-  const email = getUserEmail();
   return `
 <div class="flex h-screen overflow-hidden">
-  <!-- Sidebar -->
-  <aside class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-10 z-40 hidden lg:flex">
-    <div class="px-8 mb-12">
-      <h1 class="font-display-lg text-display-lg font-semibold tracking-tighter text-primary">Orion AI</h1>
-      <p class="font-label-sm text-label-sm text-on-surface-variant/60 uppercase tracking-widest mt-1">Research partner</p>
-    </div>
-    <nav class="flex-1 px-4 space-y-2">
-      <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="chat">
-        <span class="material-symbols-outlined group-hover:text-primary">chat</span><span>Chat</span>
-      </a>
-      <a class="flex items-center gap-3 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-primary/5 rounded-lg cursor-pointer" data-nav="agents">
-        <span class="material-symbols-outlined">smart_toy</span><span>Agents</span>
-      </a>
-      <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="profile">
-        <span class="material-symbols-outlined group-hover:text-primary">person</span><span>My Profile</span>
-      </a>
-      <a class="flex items-center gap-3 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer" data-nav="settings">
-        <span class="material-symbols-outlined group-hover:text-primary">settings</span><span>Settings</span>
-      </a>
-    </nav>
-    <div class="px-4 py-6 border-t border-outline-variant/10 space-y-2">
-      <button id="agents-new-chat" class="w-full bg-primary text-on-primary py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all">
-        <span class="material-symbols-outlined">add</span> New Chat
-      </button>
-      <div class="pt-4 space-y-1">
-        <div class="flex items-center gap-3 px-4 py-2 text-on-surface-variant font-medium">
-          <span class="material-symbols-outlined">account_circle</span><span class="truncate text-sm">${email}</span>
-        </div>
-        <div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>${themeToggleHtml()}</div>
-        <a id="agents-logout" class="flex items-center gap-3 px-4 py-2 text-on-surface-variant font-medium hover:text-primary transition-colors cursor-pointer">
-          <span class="material-symbols-outlined">logout</span><span>Logout</span>
-        </a>
-      </div>
-    </div>
-  </aside>
+  ${spaceBackdropHtml()}
+  ${sidebarHtml({ active: 'agents', email: getUserEmail() })}
 
   <!-- Main Content -->
-  <main class="flex-1 ml-0 lg:ml-[280px] relative overflow-y-auto custom-scrollbar bg-background">
+  <main class="flex-1 ml-0 lg:ml-[280px] relative overflow-y-auto custom-scrollbar pb-20 lg:pb-0">
     <div class="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/5 blur-[120px] -z-10 rounded-full"></div>
     <div class="absolute bottom-0 left-0 w-[400px] h-[400px] bg-secondary/5 blur-[100px] -z-10 rounded-full"></div>
     <div class="max-w-container-max mx-auto px-margin-desktop py-12">
@@ -107,17 +73,18 @@ export function render() {
       </div>
     </div>
   </main>
+  ${mobileNavHtml('agents')}
 </div>
   `;
 }
 
 export function init() {
-  document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', () => navigate('#/' + el.dataset.nav));
-  });
-  document.getElementById('agents-logout')?.addEventListener('click', logout);
-  document.getElementById('agents-new-chat')?.addEventListener('click', () => navigate('#/chat'));
+  const stopShell = initShell();
   document.getElementById('agents-try')?.addEventListener('click', () => navigate('#/chat'));
   document.getElementById('agents-settings')?.addEventListener('click', () => navigate('#/settings'));
-  return attachTilt(document.querySelector('main'));
+  const stopTilt = attachTilt(document.querySelector('main'));
+  return () => {
+    stopShell();
+    stopTilt();
+  };
 }

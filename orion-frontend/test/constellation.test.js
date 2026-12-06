@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ORION, LINES, starModel, rotate, project, startConstellation } from '../src/utils/constellation.js';
 import { tiltAngles, attachTilt } from '../src/utils/tilt.js';
+import { loopContract } from './helpers/fakeCanvas.js';
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
@@ -47,67 +48,7 @@ test('project centres the origin and makes nearer stars bigger', () => {
   assert.ok(near.x - 400 > far.x - 400);
 });
 
-function fakeEnv({ reduced = false, hidden = false } = {}) {
-  const listeners = {};
-  const on = (target) => (type, fn) => { (listeners[`${target}:${type}`] ||= []).push(fn); };
-  const off = (target) => (type, fn) => {
-    listeners[`${target}:${type}`] = (listeners[`${target}:${type}`] || []).filter((f) => f !== fn);
-  };
-  let frames = [];
-  const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-  const canvas = {
-    clientWidth: 800, clientHeight: 600, width: 0, height: 0,
-    getContext: () => ctx,
-  };
-  const win = {
-    devicePixelRatio: 1,
-    matchMedia: (q) => ({ matches: reduced && q.includes('reduced-motion') }),
-    requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
-    cancelAnimationFrame: () => { frames = []; },
-    addEventListener: on('win'), removeEventListener: off('win'),
-    getComputedStyle: () => ({ getPropertyValue: () => '192 193 255' }),
-  };
-  const doc = {
-    hidden,
-    documentElement: {},
-    addEventListener: on('doc'), removeEventListener: off('doc'),
-  };
-  return {
-    canvas, win, doc, listeners,
-    runFrame() { const f = frames; frames = []; f.forEach((fn) => fn(16)); return f.length; },
-    pending: () => frames.length,
-  };
-}
-
-test('the constellation animates, and stops when told', () => {
-  const env = fakeEnv();
-  const stop = startConstellation(env.canvas, { win: env.win, doc: env.doc });
-  assert.equal(env.canvas.width, 800);
-  assert.equal(env.runFrame(), 1);
-  assert.equal(env.pending(), 1, 'asks for the next frame');
-  stop();
-  assert.equal(env.pending(), 0);
-  for (const [key, fns] of Object.entries(env.listeners)) assert.equal(fns.length, 0, `${key} still listening`);
-});
-
-test('reduced motion draws one still frame and never loops', () => {
-  const env = fakeEnv({ reduced: true });
-  startConstellation(env.canvas, { win: env.win, doc: env.doc });
-  env.runFrame();
-  assert.equal(env.pending(), 0);
-});
-
-test('a hidden tab stops asking for frames until it is shown again', () => {
-  const env = fakeEnv();
-  startConstellation(env.canvas, { win: env.win, doc: env.doc });
-  env.doc.hidden = true;
-  env.listeners['doc:visibilitychange'].forEach((fn) => fn());
-  env.runFrame();
-  assert.equal(env.pending(), 0);
-  env.doc.hidden = false;
-  env.listeners['doc:visibilitychange'].forEach((fn) => fn());
-  assert.equal(env.pending(), 1);
-});
+loopContract(test, assert, 'constellation', startConstellation);
 
 test('tilt leans a card towards the pointer, flat in the middle', () => {
   const rect = { left: 100, top: 100, width: 200, height: 100 };

@@ -1,9 +1,9 @@
-import { getUserEmail, logout } from '../auth.js';
+import { getUserEmail } from '../auth.js';
+import { initShell, mobileNavHtml, sidebarHtml, spaceBackdropHtml } from '../components/shell.js';
 import { navigate } from '../router.js';
 import { githubStatus, githubSync, mentorAnswer, mentorRevise, mentorStart } from '../api.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { escapeHtml } from '../utils/html.js';
-import { themeToggleHtml } from '../theme/theme.js';
 import {
   MAX_ANSWER_CHARS,
   POLL_INTERVAL_MS,
@@ -17,36 +17,16 @@ import {
   syncErrorText,
 } from '../utils/githubView.js';
 
-const NAV = 'flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 rounded-lg group cursor-pointer';
-const NAV_ACTIVE = 'flex items-center gap-4 px-4 py-3 text-primary font-bold border-r-2 border-primary bg-tint/5 rounded-lg group cursor-pointer';
 const BUTTON = 'px-6 py-2 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed';
 const PRIMARY = `${BUTTON} bg-primary text-on-primary hover:opacity-90`;
 const OUTLINE = `${BUTTON} border border-outline-variant/30 hover:border-primary hover:text-primary`;
 const TEXTAREA = 'w-full bg-surface-container-lowest border border-outline-variant/30 focus:border-primary/50 focus:ring-0 rounded-lg px-4 py-3 text-on-surface outline-none transition-all resize-y';
 
 export function render() {
-  const email = escapeHtml(getUserEmail());
   return `
 <div class="flex h-screen overflow-hidden">
-  <aside class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">
-    <div class="px-8 mb-12">
-      <div class="font-display-lg text-display-lg font-semibold tracking-tighter text-primary">Orion AI</div>
-      <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest mt-1 opacity-60">Research partner</div>
-    </div>
-    <nav class="flex-1 px-4 space-y-1">
-      <a class="${NAV}" data-nav="chat"><span class="material-symbols-outlined group-hover:text-primary">dashboard</span><span>Dashboard</span></a>
-      <a class="${NAV}" data-nav="agents"><span class="material-symbols-outlined group-hover:text-primary">smart_toy</span><span>Agents</span></a>
-      <a class="${NAV_ACTIVE}" data-nav="profile"><span class="material-symbols-outlined">person</span><span>My Profile</span></a>
-      <a class="${NAV}" data-nav="settings"><span class="material-symbols-outlined group-hover:text-primary">settings</span><span>Settings</span></a>
-    </nav>
-    <div class="mt-auto px-4 space-y-1 border-t border-outline-variant/10 pt-6">
-      <div class="flex items-center gap-4 px-4 py-3 text-on-surface-variant font-medium">
-        <span class="material-symbols-outlined">account_circle</span><span class="truncate text-sm">${email}</span>
-      </div>
-      <div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>${themeToggleHtml()}</div>
-      <a id="profile-logout" class="${NAV}"><span class="material-symbols-outlined">logout</span><span>Logout</span></a>
-    </div>
-  </aside>
+  ${spaceBackdropHtml()}
+  ${sidebarHtml({ active: 'profile', email: getUserEmail() })}
 
   <main class="flex-1 ml-0 lg:ml-[280px] overflow-y-auto px-4 lg:px-margin-desktop py-margin-desktop custom-scrollbar">
     <div class="max-w-4xl mx-auto space-y-8 pb-32">
@@ -77,14 +57,12 @@ export function render() {
       </section>
     </div>
   </main>
+  ${mobileNavHtml('profile')}
 </div>`;
 }
 
 export function init() {
-  document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', () => navigate('#/' + el.dataset.nav));
-  });
-  document.getElementById('profile-logout')?.addEventListener('click', logout);
+  const stopShell = initShell();
 
   const el = id => document.getElementById(id);
   let alive = true;
@@ -314,6 +292,7 @@ export function init() {
   refresh();
 
   return () => {
+    stopShell();
     alive = false;
     stopPolling();
   };

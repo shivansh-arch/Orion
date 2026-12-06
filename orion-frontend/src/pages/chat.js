@@ -1,9 +1,10 @@
 import * as api from '../api.js';
-import { getUserEmail, logout } from '../auth.js';
-import { navigate } from '../router.js';
+import { getUserEmail } from '../auth.js';
+import { initShell, mobileNavHtml, sidebarHtml, spaceBackdropHtml } from '../components/shell.js';
 import { renderMarkdown } from '../utils/markdown.js';
 import { chatErrorText, pickAnswer } from '../utils/answer.js';
 import { themeToggleHtml } from '../theme/theme.js';
+import { escapeHtml } from '../utils/html.js';
 
 let currentConversationId = null;
 let conversations = [];
@@ -13,70 +14,32 @@ export function render() {
   const email = getUserEmail();
   return (
     '<div class="flex h-screen w-full relative overflow-hidden">' +
-    // Left Sidebar
-    '<aside id="chat-sidebar" class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">' +
-      '<div class="px-8 mb-8">' +
-        '<div class="flex items-center gap-3 mb-1">' +
-          '<span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: \'FILL\' 1;">dataset</span>' +
-          '<h1 class="font-display-lg text-[24px] font-semibold tracking-tighter text-primary">Orion AI</h1>' +
-        '</div>' +
-        '<p class="text-on-surface-variant font-label-sm uppercase tracking-[0.2em] opacity-60">Research partner</p>' +
-      '</div>' +
-      '<div class="px-6 mb-4">' +
-        '<button id="new-chat-btn" class="w-full py-3 px-4 rounded-xl bg-primary text-on-primary font-semibold flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-lg shadow-primary/20">' +
-          '<span class="material-symbols-outlined text-xl">add_circle</span> New Chat' +
-        '</button>' +
-      '</div>' +
-      '<div id="conversation-list" class="flex-1 overflow-y-auto custom-scrollbar px-4 space-y-1 mb-4"></div>' +
-      '<nav class="px-4 space-y-1 border-t border-outline-variant/10 pt-4">' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-2 border-primary bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="chat">' +
-          '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">chat</span><span>Chat</span>' +
-        '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
-          '<span class="material-symbols-outlined">smart_toy</span><span>Agents</span>' +
-        '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="profile">' +
-          '<span class="material-symbols-outlined">person</span><span>My Profile</span>' +
-        '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="settings">' +
-          '<span class="material-symbols-outlined">settings</span><span>Settings</span>' +
-        '</a>' +
-      '</nav>' +
-      '<div class="mt-auto px-4 pt-4 flex flex-col gap-1 border-t border-outline-variant/10">' +
-        '<div class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium">' +
-          '<span class="material-symbols-outlined">account_circle</span>' +
-          '<span class="text-sm truncate">' + _escapeHtml(email) + '</span>' +
-        '</div>' +
-        '<div class="flex items-center justify-between px-4 py-1 text-on-surface-variant font-medium"><span>Theme</span>' + themeToggleHtml() + '</div>' +
-        '<a id="logout-btn" class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer">' +
-          '<span class="material-symbols-outlined">logout</span><span>Logout</span>' +
-        '</a>' +
-      '</div>' +
-    '</aside>' +
+    spaceBackdropHtml() +
+    sidebarHtml({
+      active: 'chat',
+      email,
+      middle: '<div id="conversation-list" class="flex-1 overflow-y-auto custom-scrollbar px-3 space-y-1 mb-3"></div>',
+    }) +
 
     // Center Panel
-    '<main class="flex-1 ml-0 lg:ml-[280px] mr-0 xl:mr-[340px] flex flex-col relative bg-surface-dim">' +
-      '<header class="h-16 flex items-center justify-between px-8 bg-surface/70 backdrop-blur-md border-b border-outline-variant/10 z-30">' +
-        '<div class="flex items-center gap-4">' +
-          '<div class="flex items-center gap-2">' +
+    '<main class="flex-1 ml-0 lg:ml-[280px] mr-0 xl:mr-[340px] flex flex-col relative pb-16 lg:pb-0">' +
+      '<header class="app-topbar h-16 flex items-center justify-between px-4 lg:px-8 z-30">' +
+        '<div class="flex items-center gap-4 min-w-0">' +
+          '<div class="hidden sm:flex items-center gap-2 flex-shrink-0">' +
             '<span id="status-dot" class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>' +
             '<span class="font-medium text-on-surface/80">Orion AI Agent</span>' +
           '</div>' +
-          '<div class="h-4 w-[1px] bg-outline-variant/30"></div>' +
-          '<span id="conversation-title" class="text-on-surface-variant font-label-sm">New Conversation</span>' +
+          '<div class="hidden sm:block h-4 w-[1px] bg-outline-variant/30"></div>' +
+          '<span id="conversation-title" class="text-on-surface-variant font-label-sm truncate">New Conversation</span>' +
         '</div>' +
         '<div class="flex items-center gap-4">' +
-          themeToggleHtml() +
-          '<button id="mobile-menu-btn" type="button" aria-controls="chat-sidebar" aria-expanded="false" aria-label="Show conversations" class="lg:hidden material-symbols-outlined text-on-surface-variant hover:text-primary cursor-pointer transition-all">menu</button>' +
+          themeToggleHtml('lg:hidden') +
+          '<button id="mobile-menu-btn" type="button" aria-controls="app-sidebar" aria-expanded="false" aria-label="Show conversations" class="lg:hidden material-symbols-outlined text-on-surface-variant hover:text-primary cursor-pointer transition-all">menu</button>' +
         '</div>' +
       '</header>' +
 
       '<div id="chat-messages" class="flex-1 overflow-y-auto custom-scrollbar p-8 lg:p-12 space-y-12">' +
-        '<div id="welcome-state" class="flex flex-col items-center justify-center h-full text-center">' +
-          '<span class="material-symbols-outlined text-primary text-6xl mb-6" style="font-variation-settings: \'FILL\' 1;">auto_awesome</span>' +
-          '<h2 class="font-display-lg text-display-lg-mobile text-on-surface mb-3">How can I help you?</h2>' +
-          '<p class="text-on-surface-variant font-body-lg max-w-md">Ask me anything — from research questions to writing Python scripts. I\'ll route your request to the best specialist agent.</p>' +
-        '</div>' +
+        welcomeHtml() +
       '</div>' +
 
       '<div class="p-4 lg:p-8">' +
@@ -90,12 +53,12 @@ export function render() {
               '</button>' +
             '</div>' +
           '</div>' +
-          '<div class="mt-3 flex justify-center gap-6">' +
+          '<div class="mt-3 hidden sm:flex justify-center gap-6">' +
             '<span class="text-on-surface-variant/40 text-[10px] uppercase tracking-widest flex items-center gap-2">' +
-              '<span class="material-symbols-outlined text-[12px]">keyboard_command_key</span> Enter to send' +
+              '<span class="material-symbols-outlined text-[12px]">keyboard_return</span> Enter to send · Shift+Enter for a new line' +
             '</span>' +
             '<span class="text-on-surface-variant/40 text-[10px] uppercase tracking-widest flex items-center gap-2">' +
-              '<span class="material-symbols-outlined text-[12px]">search</span> Search Web Enabled' +
+              '<span class="material-symbols-outlined text-[12px]">travel_explore</span> Searches the web when needed' +
             '</span>' +
           '</div>' +
         '</div>' +
@@ -108,9 +71,7 @@ export function render() {
         '<h2 class="font-headline-md text-sm uppercase tracking-widest text-on-surface-variant font-bold">Reasoning & Execution</h2>' +
       '</div>' +
       '<div id="reasoning-panel" class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">' +
-        '<div class="flex items-center justify-center h-full text-on-surface-variant/40 text-sm">' +
-          '<p>Send a message to see agent reasoning</p>' +
-        '</div>' +
+        reasoningEmptyHtml() +
       '</div>' +
       '<div class="p-6 bg-surface-container-low border-t border-outline-variant/10">' +
         '<div class="flex items-center justify-between mb-4">' +
@@ -124,28 +85,43 @@ export function render() {
     '</aside>' +
     '</div>' +
 
-    // Mobile Navigation
-    '<nav class="lg:hidden fixed bottom-0 left-0 w-full glass-panel border-t border-outline-variant/10 h-16 flex items-center justify-around px-4 z-50">' +
-      '<button class="text-primary flex flex-col items-center gap-1" data-nav="chat">' +
-        '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">dashboard</span>' +
-        '<span class="text-[10px] font-bold">Dash</span>' +
-      '</button>' +
-      '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="agents">' +
-        '<span class="material-symbols-outlined">smart_toy</span>' +
-        '<span class="text-[10px]">Agents</span>' +
-      '</button>' +
-      '<button id="mobile-new-chat" class="w-12 h-12 -mt-10 rounded-full bg-primary text-on-primary shadow-lg flex items-center justify-center border-4 border-background">' +
-        '<span class="material-symbols-outlined">add</span>' +
-      '</button>' +
-      '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="profile">' +
-        '<span class="material-symbols-outlined">person</span>' +
-        '<span class="text-[10px]">Profile</span>' +
-      '</button>' +
-      '<button class="text-on-surface-variant flex flex-col items-center gap-1" data-nav="settings">' +
-        '<span class="material-symbols-outlined">settings</span>' +
-        '<span class="text-[10px]">Settings</span>' +
-      '</button>' +
-    '</nav>'
+    mobileNavHtml('chat')
+  );
+}
+
+// Starter questions on the empty chat: one per agent, so a first click shows what Orion does.
+export const SUGGESTIONS = [
+  { icon: 'travel_explore', text: 'What changed in the latest Python release?' },
+  { icon: 'menu_book', text: 'Explain how transformers work, simply' },
+  { icon: 'code', text: 'Write a Python function that checks if a string is a palindrome' },
+  { icon: 'public', text: 'Summarise the Wikipedia article on the Orion Nebula' },
+];
+
+function reasoningEmptyHtml() {
+  return '<div class="flex flex-col items-center justify-center h-full text-center text-on-surface-variant gap-3 px-6">' +
+    '<span class="material-symbols-outlined text-primary/70 text-4xl">account_tree</span>' +
+    '<p class="text-sm">Each answer shows here: which agent took it, the steps it took and the tools it used.</p>' +
+  '</div>';
+}
+
+function welcomeHtml() {
+  const chips = SUGGESTIONS.map((s) =>
+    '<button type="button" class="suggestion glass-card rounded-2xl px-4 py-3 text-left flex items-start gap-3" data-suggest="' + escapeHtml(s.text) + '">' +
+      '<span class="material-symbols-outlined text-primary text-[20px]">' + s.icon + '</span>' +
+      '<span class="text-sm text-on-surface">' + escapeHtml(s.text) + '</span>' +
+    '</button>').join('');
+  return (
+    '<div id="welcome-state" class="flex flex-col items-center justify-center min-h-full text-center py-6">' +
+      // A small 3D planet with tilted rings (styles.css, .orbit-scene).
+      '<div class="orbit-scene mb-8" aria-hidden="true">' +
+        '<div class="orbit-ring orbit-ring-a"><span class="moon"></span></div>' +
+        '<div class="orbit-ring orbit-ring-b"><span class="moon moon-b"></span></div>' +
+        '<div class="planet"></div>' +
+      '</div>' +
+      '<h2 class="font-display-lg text-display-lg-mobile text-on-surface mb-3">How can I help you?</h2>' +
+      '<p class="text-on-surface-variant font-body-lg max-w-md mb-8">Ask anything. The orchestrator hands research to the researcher and code to the coder.</p>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl">' + chips + '</div>' +
+    '</div>'
   );
 }
 
@@ -159,8 +135,6 @@ export function init() {
   const chatMessages = document.getElementById('chat-messages');
   const chatInput = document.getElementById('chat-input');
   const sendBtn = document.getElementById('send-btn');
-  const newChatBtn = document.getElementById('new-chat-btn');
-  const mobileNewChat = document.getElementById('mobile-new-chat');
   const conversationList = document.getElementById('conversation-list');
   const conversationTitle = document.getElementById('conversation-title');
   const reasoningPanel = document.getElementById('reasoning-panel');
@@ -184,34 +158,28 @@ export function init() {
     });
   });
 
-  // Navigation
-  document.querySelectorAll('[data-nav]').forEach(el => {
-    el.addEventListener('click', () => navigate('#/' + el.dataset.nav));
-  });
-
-  // Logout
-  document.getElementById('logout-btn')?.addEventListener('click', logout);
-
   // New Chat
   function startNewChat() {
     currentConversationId = null;
-    chatMessages.innerHTML =
-      '<div id="welcome-state" class="flex flex-col items-center justify-center h-full text-center">' +
-        '<span class="material-symbols-outlined text-primary text-6xl mb-6" style="font-variation-settings: \'FILL\' 1;">auto_awesome</span>' +
-        '<h2 class="font-display-lg text-display-lg-mobile text-on-surface mb-3">How can I help you?</h2>' +
-        '<p class="text-on-surface-variant font-body-lg max-w-md">Ask me anything — from research questions to writing Python scripts. I\'ll route your request to the best specialist agent.</p>' +
-      '</div>';
+    chatMessages.innerHTML = welcomeHtml();
     conversationTitle.textContent = 'New Conversation';
     resetReasoningPanel();
     highlightActiveConversation(null);
     chatInput.focus();
   }
 
-  newChatBtn?.addEventListener('click', startNewChat);
-  mobileNewChat?.addEventListener('click', startNewChat);
+  const stopShell = initShell({ onNewChat: startNewChat });
+
+  // Starter questions: fill the box and send.
+  chatMessages.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-suggest]');
+    if (!chip) return;
+    chatInput.value = chip.dataset.suggest;
+    sendMessage();
+  });
 
   // Phones: the conversation sidebar is hidden (lg:flex); the menu button slides it over the chat.
-  const sidebar = document.getElementById('chat-sidebar');
+  const sidebar = document.getElementById('app-sidebar');
   const menuBtn = document.getElementById('mobile-menu-btn');
   function setSidebarOpen(open) {
     sidebar.classList.toggle('hidden', !open);
@@ -468,9 +436,9 @@ export function init() {
 
   function resetReasoningPanel() {
     reasoningPanel.innerHTML =
-      '<div class="flex items-center justify-center h-full text-on-surface-variant/40 text-sm">' +
-        '<p>Send a message to see agent reasoning</p>' +
-      '</div>';
+      reasoningEmptyHtml();
     agentProgress.style.width = '0%';
   }
+
+  return stopShell;
 }
