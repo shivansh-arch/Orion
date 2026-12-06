@@ -1,4 +1,5 @@
 import { getUserEmail, logout } from '../auth.js';
+import { attachTilt } from '../utils/tilt.js';
 import { navigate } from '../router.js';
 import { themeToggleHtml } from '../theme/theme.js';
 
@@ -118,4 +119,5 @@ export function init() {
   document.getElementById('agents-new-chat')?.addEventListener('click', () => navigate('#/chat'));
   document.getElementById('agents-try')?.addEventListener('click', () => navigate('#/chat'));
   document.getElementById('agents-settings')?.addEventListener('click', () => navigate('#/settings'));
+  return attachTilt(document.querySelector('main'));
 }

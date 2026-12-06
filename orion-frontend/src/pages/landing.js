@@ -1,5 +1,7 @@
 import { navigate } from '../router.js';
 import { themeToggleHtml } from '../theme/theme.js';
+import { startConstellation } from '../utils/constellation.js';
+import { attachTilt } from '../utils/tilt.js';
 
 const REPO_URL = 'https://github.com/shivansh-arch/Orion';
 
@@ -55,32 +57,33 @@ export function render() {
         <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer" class="${NAV_LINK}">GitHub</a>
       </div>
     </div>
-    <div class="flex items-center gap-2 sm:gap-4">
+    <div class="flex items-center gap-1 sm:gap-4">
       ${themeToggleHtml()}
       <button id="nav-login" class="text-on-surface-variant font-medium hover:text-primary transition-colors px-2">Log in</button>
-      <button id="nav-get-started" class="bg-primary text-on-primary px-5 sm:px-6 py-2 rounded-full font-semibold active:opacity-80 transition-all">Get started</button>
+      <button id="nav-get-started" class="bg-primary text-on-primary px-4 sm:px-6 py-2 rounded-full text-sm sm:text-base font-semibold active:opacity-80 transition-all">Get started</button>
     </div>
   </nav>
 </header>
 
 <main class="relative overflow-hidden">
   <!-- Hero: the 3D Orion constellation (src/utils/constellation.js) draws behind the text. -->
-  <section class="relative min-h-[92vh] flex items-center pt-28 pb-20">
-    <canvas id="hero-constellation" class="absolute inset-0 w-full h-full -z-10" aria-hidden="true"></canvas>
+  <section class="relative isolate min-h-[92vh] flex items-center pt-28 pb-20">
+    <canvas id="hero-constellation" class="absolute inset-0 w-full h-full -z-10 pointer-events-none" aria-hidden="true"></canvas>
     <div class="ethereal-glow absolute top-[-10%] left-[-10%] w-[600px] h-[600px] -z-20 pointer-events-none"></div>
-    <div class="relative px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto text-center">
+    <div class="relative w-full px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto text-center lg:text-left">
+      <div class="lg:max-w-[52%]">
       <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary mb-8">
         <span class="material-symbols-outlined text-[18px]">key</span>
         <span class="font-label-sm text-label-sm uppercase tracking-widest">Open source · Bring your own AI key</span>
       </div>
-      <h1 class="font-display-lg text-[40px] md:text-[64px] leading-[1.05] tracking-tight mb-8 max-w-4xl mx-auto">
+      <h1 class="font-display-lg text-[40px] md:text-[60px] leading-[1.05] tracking-tight mb-8 max-w-4xl mx-auto lg:mx-0">
         An AI research partner<br /><span class="text-primary">that runs on your own key.</span>
       </h1>
-      <p class="text-on-surface-variant font-body-lg text-body-lg max-w-2xl mx-auto mb-12">
+      <p class="text-on-surface-variant font-body-lg text-body-lg max-w-2xl mx-auto lg:mx-0 mb-12">
         Orion sends each question to the right agent, searches the web and Wikipedia, and remembers your conversation.
         Connect GitHub and its mentor reads your real repos to suggest what to build next.
       </p>
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+      <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 sm:gap-6">
         <button id="hero-get-started" class="shimmer-btn bg-primary text-on-primary font-bold px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-transform hover:scale-[1.02] active:scale-95">
           Get started free <span class="material-symbols-outlined">arrow_forward</span>
         </button>
@@ -88,6 +91,8 @@ export function render() {
           <span class="material-symbols-outlined">code</span> View the source
         </a>
       </div>
+      </div>
+      <p class="hidden lg:block absolute right-margin-desktop bottom-0 translate-y-16 font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant/70">Orion · real star positions and distances</p>
     </div>
   </section>
 
@@ -181,4 +186,12 @@ export function init() {
       document.getElementById(button.dataset.scroll)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
     });
   }
+
+  const stopStars = startConstellation(document.getElementById('hero-constellation'));
+  const stopTilt = attachTilt(document.querySelector('main'));
+  // The router calls this when you leave the homepage.
+  return () => {
+    stopStars();
+    stopTilt();
+  };
 }

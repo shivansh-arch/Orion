@@ -284,5 +284,27 @@ html.theme-changing, html.theme-changing * {
 .theme-choice .theme-choice-check { visibility: hidden; }
 .theme-choice[aria-pressed="true"] .theme-choice-check { visibility: visible; }
 
+/* --- 3D tilt cards (src/utils/tilt.js): lean towards the pointer with a soft glare. --- */
+.tilt-card {
+  position: relative;
+  transition: transform 0.25s ease-out, background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  will-change: transform;
+}
+.tilt-card:hover { box-shadow: 0 24px 60px -20px rgb(var(--c-primary) / 0.25); }
+.tilt-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(var(--c-tint) / 0.08), transparent 60%);
+}
+.tilt-card:hover::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .tilt-card { transition: none; }
+}
+
 /* Utilities last, so they win ties as they did with the CDN. */
 @tailwind utilities;
