@@ -1,8 +1,9 @@
 import { getUserEmail, logout } from '../auth.js';
 import { hashParams, navigate } from '../router.js';
 import {
-  currentAccount, githubConnect, githubDisconnect, githubStatus, linkProvider, signInProviders, unlinkProvider,
+  currentAccount, getAiSettings, githubConnect, githubDisconnect, githubStatus, linkProvider, removeAiSettings, saveAiSettings, signInProviders, unlinkProvider,
 } from '../api.js';
+import { AI_PROVIDERS, aiFormError, providerInfo, savedAiLabel } from '../utils/aiSettingsView.js';
 import { escapeHtml } from '../utils/html.js';
 import { connectErrorMessage, isGithubAuthorizeUrl, noticeHtml } from '../utils/githubView.js';
 import {
@@ -76,6 +77,39 @@ export function render() {
             <input class="w-full bg-surface-container-lowest border border-outline-variant/30 focus:border-primary/50 focus:ring-0 rounded-lg px-4 py-3 text-on-surface outline-none transition-all font-body-md" type="email" value="${email}" readonly />
           </div>
         </div>
+      </section>
+
+      <!-- AI model: the user's own provider, model and API key -->
+      <section class="glass-panel p-8 rounded-xl space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-primary">psychology</span>
+          <h2 class="font-headline-md text-headline-md">AI model</h2>
+        </div>
+        <p class="text-on-surface-variant font-body-md">Orion runs on your own AI account. Pick a provider, the model to use and paste your API key. Orion tests it with two tiny calls before saving, stores it encrypted, and never shows it again.</p>
+        <div id="ai-notice" class="space-y-3"></div>
+        <p id="ai-status" class="text-on-surface-variant font-body-md">Loading…</p>
+        <form id="ai-form" class="grid gap-4 md:grid-cols-2" autocomplete="off">
+          <label class="flex flex-col gap-2">
+            <span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">Provider</span>
+            <select id="ai-provider" class="bg-surface-container-low border border-outline-variant/30 rounded-lg px-4 py-2 text-on-surface">
+              ${AI_PROVIDERS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('')}
+            </select>
+          </label>
+          <label class="flex flex-col gap-2">
+            <span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">Model ID</span>
+            <input id="ai-model" list="ai-model-suggestions" spellcheck="false" placeholder="Model ID from your provider" class="bg-surface-container-low border border-outline-variant/30 rounded-lg px-4 py-2 text-on-surface" />
+            <datalist id="ai-model-suggestions"></datalist>
+          </label>
+          <label class="flex flex-col gap-2 md:col-span-2">
+            <span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">API key</span>
+            <input id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" class="bg-surface-container-low border border-outline-variant/30 rounded-lg px-4 py-2 text-on-surface" />
+            <a id="ai-key-link" target="_blank" rel="noopener noreferrer" class="text-primary text-sm hover:underline"></a>
+          </label>
+          <div class="flex gap-3 md:col-span-2">
+            <button id="ai-save" type="submit" class="${PRIMARY}">Test &amp; save</button>
+            <button id="ai-remove" type="button" class="${DANGER} hidden">Remove</button>
+          </div>
+        </form>
       </section>
 
       <!-- Sign-in methods: password, Google, GitHub -->
@@ -222,8 +256,91 @@ export function init() {
   });
   document.getElementById('settings-logout')?.addEventListener('click', logout);
   document.getElementById('danger-logout')?.addEventListener('click', logout);
+  initAiModel();
   initSignInMethods();
   return initGithub();
+}
+
+function initAiModel() {
+  const form = document.getElementById('ai-form');
+  const provider = document.getElementById('ai-provider');
+  const model = document.getElementById('ai-model');
+  const key = document.getElementById('ai-key');
+  const save = document.getElementById('ai-save');
+  const remove = document.getElementById('ai-remove');
+  const status = document.getElementById('ai-status');
+  const notice = document.getElementById('ai-notice');
+  const suggestions = document.getElementById('ai-model-suggestions');
+  const keyLink = document.getElementById('ai-key-link');
+
+  function show(kind, text) {
+    notice.innerHTML = text ? noticeHtml(kind, text) : '';
+  }
+
+  function showSaved(settings) {
+    status.innerHTML = savedAiLabel(settings);
+    remove.classList.toggle('hidden', !settings.configured);
+  }
+
+  // Suggestions and the "get a key" link follow the chosen provider.
+  function showProvider() {
+    const info = providerInfo(provider.value);
+    suggestions.innerHTML = info.suggestions.map((id) => `<option value="${escapeHtml(id)}"></option>`).join('');
+    keyLink.href = info.keyUrl;
+    keyLink.textContent = `Get a ${info.label} API key`;
+  }
+
+  provider.addEventListener('change', showProvider);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const settings = { provider: provider.value, model: model.value.trim(), apiKey: key.value.trim() };
+    const invalid = aiFormError(settings);
+    if (invalid) {
+      show('error', invalid);
+      return;
+    }
+    save.disabled = true;
+    show('info', 'Testing your key…');
+    const { ok, data } = await saveAiSettings(settings.provider, settings.model, settings.apiKey);
+    save.disabled = false;
+    if (ok) {
+      key.value = '';
+      show('info', 'Your key works and is saved. Orion will use it for your chats and the mentor.');
+      showSaved(data);
+      return;
+    }
+    show('error', data.error || "Couldn't save your key. Please try again.");
+  });
+
+  remove.addEventListener('click', async () => {
+    remove.disabled = true;
+    const { ok, data } = await removeAiSettings();
+    remove.disabled = false;
+    if (ok) {
+      show('info', 'Your API key was removed from Orion.');
+      showSaved(data);
+      return;
+    }
+    show('error', data.error || "Couldn't remove your key. Please try again.");
+  });
+
+  (async () => {
+    const { ok, data } = await getAiSettings();
+    if (!ok) {
+      status.textContent = "Couldn't load your AI model settings.";
+      showProvider();
+      return;
+    }
+    if (data.configured) {
+      provider.value = data.provider;
+      model.value = data.model;
+    } else {
+      model.value = providerInfo(provider.value).suggestions[0] || '';
+    }
+    showProvider();
+    showSaved(data);
+  })();
 }
 
 function initSignInMethods() {

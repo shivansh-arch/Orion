@@ -18,3 +18,11 @@ test('privacy page says what Orion stores and how to get it deleted', () => {
 test('privacy page runs no scripts, so it passes the CSP', () => {
   assert.doesNotMatch(page(), /<script/i);
 });
+
+test('privacy page explains how users\' own AI keys are handled', () => {
+  const ai = page().split('<h2>AI features</h2>')[1].split('<h2>')[0];
+  assert.match(ai, /encrypted/);
+  assert.match(ai, /Settings → AI model/);
+  assert.match(ai, /never shown/);
+  assert.doesNotMatch(ai, /currently switched off/);
+});

@@ -41,7 +41,12 @@
   <p>There are no advertising or tracking cookies.</p>
 
   <h2>AI features</h2>
-  <p>Orion's AI features are currently switched off on this site. When they are switched on, your message and recent conversation history will be sent to the AI model provider you choose, using your own API key, to generate a reply. That provider's own privacy policy then applies to what it receives.</p>
+  <p>Orion's AI runs on your own AI account. In Settings → AI model you choose a provider (Groq, OpenAI or OpenRouter), a model and your own API key.</p>
+  <ul>
+    <li><strong>Your API key</strong> is stored encrypted (AES-256-GCM) and used only for your own requests. It is never shown again after you save it: Settings shows only its last four characters. Before saving, Orion makes two tiny test calls with it.</li>
+    <li><strong>What is sent:</strong> your message, recent conversation history and, for the mentor, your synced GitHub data are sent to the provider you chose, using your key. That provider's own privacy policy then applies to what it receives, and it bills your account.</li>
+    <li><strong>Removing it:</strong> remove your key any time in Settings → AI model; it is deleted from Orion's database.</li>
+  </ul>
 
   <h2>Where your data is kept</h2>
   <p>Orion runs on <strong>Render</strong> (hosting) and stores its data in <strong>MongoDB Atlas</strong> (database), both in the Singapore region. Connections to the site use HTTPS.</p>

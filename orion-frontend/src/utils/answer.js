@@ -9,8 +9,13 @@ export function pickAnswer(data) {
   return typeof answer === 'string' && answer.trim() ? answer : NO_ANSWER_TEXT;
 }
 
-// The text chat shows when a reply is an error. The "AI is off" notice is
-// guidance, not a failure, so it is shown without the "Error:" prefix.
+// AI notices are guidance (switched off, no key saved, the user's provider
+// said no), worded by the server: shown as they are, without "Error:".
+const AI_NOTICE_CODES = new Set([
+  'ai_off', 'no_ai_key', 'bad_key', 'bad_model', 'rate_limited', 'provider_error', 'model_unsuitable',
+]);
+
+// The text chat shows when a reply is an error.
 export function chatErrorText(data) {
-  return data.code === 'ai_off' ? data.error : 'Error: ' + data.error;
+  return AI_NOTICE_CODES.has(data.code) ? data.error : 'Error: ' + data.error;
 }

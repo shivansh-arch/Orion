@@ -26,6 +26,11 @@ export default {
         target: process.env.VITE_API_URL || 'http://localhost:5000',
         changeOrigin: true,
       },
+      // Only the API path: the Settings page itself is the hash route #/settings.
+      '/settings/ai': {
+        target: process.env.VITE_API_URL || 'http://localhost:5000',
+        changeOrigin: true,
+      },
     },
   },
 };

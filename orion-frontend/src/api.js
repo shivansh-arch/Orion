@@ -137,3 +137,18 @@ export function linkProvider(provider) {
 export function unlinkProvider(provider) {
   return call(`/auth/identities/${encodeURIComponent(provider)}`, { method: 'DELETE' });
 }
+
+// ---------- AI model (the user's own provider, model and key) ----------
+
+export function getAiSettings() {
+  return call('/settings/ai');
+}
+
+// The server tests the key before saving it; failures come back in data.error.
+export function saveAiSettings(provider, model, apiKey) {
+  return call('/settings/ai', { method: 'PUT', body: JSON.stringify({ provider, model, apiKey }) });
+}
+
+export function removeAiSettings() {
+  return call('/settings/ai', { method: 'DELETE' });
+}
