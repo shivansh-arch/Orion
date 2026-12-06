@@ -1,186 +1,167 @@
 import { navigate } from '../router.js';
 import { themeToggleHtml } from '../theme/theme.js';
 
+const REPO_URL = 'https://github.com/shivansh-arch/Orion';
+
+// Section links scroll within the page: the app uses #/... for its own routes.
+const NAV_LINK = 'text-on-surface-variant hover:text-primary transition-colors font-medium';
+const ICON_BOX = 'w-12 h-12 rounded-xl flex items-center justify-center mb-6';
+// Written out in full: Tailwind only generates classes it can find in the source.
+const TONES = {
+  primary: 'bg-primary/10 text-primary',
+  secondary: 'bg-secondary/10 text-secondary',
+  tertiary: 'bg-tertiary/10 text-tertiary',
+};
+
+function feature({ icon, tone, title, text, span, extra = '' }) {
+  return `
+      <article class="tilt-card ${span} glass-card rounded-[2rem] p-8 md:p-10 flex flex-col">
+        <div class="${ICON_BOX} ${TONES[tone]}">
+          <span class="material-symbols-outlined text-[28px]">${icon}</span>
+        </div>
+        <h3 class="font-headline-md text-headline-md mb-3">${title}</h3>
+        <p class="text-on-surface-variant">${text}</p>
+        ${extra}
+      </article>`;
+}
+
+function step(number, title, text) {
+  return `
+          <li class="flex gap-6">
+            <span class="flex-shrink-0 w-12 h-12 rounded-full border border-primary/40 flex items-center justify-center text-primary font-code">${number}</span>
+            <div>
+              <h3 class="font-bold text-lg mb-1">${title}</h3>
+              <p class="text-on-surface-variant">${text}</p>
+            </div>
+          </li>`;
+}
+
+function check(text) {
+  return `<li class="flex gap-3"><span class="material-symbols-outlined text-secondary text-[20px]">verified_user</span><span>${text}</span></li>`;
+}
+
 export function render() {
   return `
-<!-- TopAppBar Navigation -->
 <header class="fixed top-0 w-full z-50 bg-surface/70 backdrop-blur-md border-b border-outline-variant/10">
-  <nav class="flex justify-between items-center h-16 px-margin-desktop max-w-container-max mx-auto">
+  <nav class="flex justify-between items-center h-16 px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto">
     <div class="flex items-center gap-8">
-      <span class="font-display-lg text-display-lg font-bold text-on-surface">Orion AI</span>
+      <span class="flex items-center gap-2 font-display-lg text-headline-md font-bold text-on-surface">
+        <span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>Orion
+      </span>
       <div class="hidden md:flex items-center gap-6">
-        <a class="text-primary border-b-2 border-primary pb-1 font-medium transition-all" href="#">Features</a>
-        <a class="text-on-surface-variant hover:text-primary transition-all font-medium" href="#">Pricing</a>
-        <a class="text-on-surface-variant hover:text-primary transition-all font-medium" href="#">Docs</a>
+        <button type="button" data-scroll="features" class="${NAV_LINK}">Features</button>
+        <button type="button" data-scroll="how-it-works" class="${NAV_LINK}">How it works</button>
+        <button type="button" data-scroll="security" class="${NAV_LINK}">Security</button>
+        <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer" class="${NAV_LINK}">GitHub</a>
       </div>
     </div>
-    <div class="flex items-center gap-4">
-      <div class="hidden sm:flex items-center gap-2 bg-surface-container-low px-4 py-1.5 rounded-full border border-outline-variant/10">
-        <span class="material-symbols-outlined text-[20px] text-on-surface-variant">search</span>
-        <input class="bg-transparent border-none focus:ring-0 text-sm w-32 placeholder:text-outline" placeholder="Search resources..." type="text" />
-      </div>
+    <div class="flex items-center gap-2 sm:gap-4">
       ${themeToggleHtml()}
-      <div class="flex items-center gap-3 ml-2">
-        <button id="nav-login" class="text-on-surface-variant font-medium hover:text-primary transition-all">Login</button>
-        <button id="nav-get-started" class="bg-primary text-on-primary px-6 py-2 rounded-full font-semibold active:opacity-80 transition-all">Get Started</button>
-      </div>
+      <button id="nav-login" class="text-on-surface-variant font-medium hover:text-primary transition-colors px-2">Log in</button>
+      <button id="nav-get-started" class="bg-primary text-on-primary px-5 sm:px-6 py-2 rounded-full font-semibold active:opacity-80 transition-all">Get started</button>
     </div>
   </nav>
 </header>
 
-<main class="relative">
-  <!-- Hero Background Decor -->
-  <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[800px] overflow-hidden -z-10 pointer-events-none">
-    <div class="ethereal-glow absolute top-[-20%] left-[-10%] w-[600px] h-[600px]"></div>
-    <div class="ethereal-glow absolute bottom-[20%] right-[-10%] w-[500px] h-[500px]" style="background: radial-gradient(circle, rgb(var(--c-secondary) / 0.1) 0%, transparent 70%);"></div>
-  </div>
-
-  <!-- Hero Section -->
-  <section class="pt-48 pb-32 px-margin-desktop max-w-container-max mx-auto text-center">
-    <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary mb-8">
-      <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
-      <span class="font-label-sm text-label-sm uppercase tracking-widest">Next-Gen Intelligence</span>
-    </div>
-    <h1 class="font-display-lg text-[64px] leading-[1.05] tracking-tight mb-8 max-w-4xl mx-auto">
-      Computational Elegance.<br />
-      <span class="text-primary">Human Intuition.</span>
-    </h1>
-    <p class="text-on-surface-variant font-body-lg text-body-lg max-w-2xl mx-auto mb-12">
-      Orion AI bridges the gap between raw computational power and creative fluid thought. Orchestrate agents, manage infinite memory, and build the future of logic.
-    </p>
-    <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-      <button id="hero-get-started" class="shimmer-btn bg-primary text-on-primary font-bold px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-transform hover:scale-105 active:scale-95 shadow-lg shadow-primary/20">
-        Get Started <span class="material-symbols-outlined">arrow_forward</span>
-      </button>
-      <button class="glass-card hover:bg-tint/5 text-on-surface font-medium px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-all border border-tint/10">
-        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_arrow</span> Watch Demo
-      </button>
-    </div>
-  </section>
-
-  <!-- Bento Grid Features -->
-  <section class="py-24 px-margin-desktop max-w-container-max mx-auto">
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-6 h-auto md:h-[600px]">
-      <div class="md:col-span-8 glass-card rounded-[2rem] p-10 flex flex-col justify-between group overflow-hidden relative">
-        <div class="relative z-10">
-          <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-6">
-            <span class="material-symbols-outlined text-[28px]">memory</span>
-          </div>
-          <h3 class="font-headline-md text-headline-md mb-4">Contextual Memory</h3>
-          <p class="text-on-surface-variant max-w-md">Our neural architecture preserves deep context across sessions, allowing Orion to remember nuanced project details like a veteran collaborator.</p>
-        </div>
+<main class="relative overflow-hidden">
+  <!-- Hero: the 3D Orion constellation (src/utils/constellation.js) draws behind the text. -->
+  <section class="relative min-h-[92vh] flex items-center pt-28 pb-20">
+    <canvas id="hero-constellation" class="absolute inset-0 w-full h-full -z-10" aria-hidden="true"></canvas>
+    <div class="ethereal-glow absolute top-[-10%] left-[-10%] w-[600px] h-[600px] -z-20 pointer-events-none"></div>
+    <div class="relative px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary mb-8">
+        <span class="material-symbols-outlined text-[18px]">key</span>
+        <span class="font-label-sm text-label-sm uppercase tracking-widest">Open source · Bring your own AI key</span>
       </div>
-      <div class="md:col-span-4 glass-card rounded-[2rem] p-10 flex flex-col items-start hover:border-primary/30 transition-all">
-        <div class="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary mb-6">
-          <span class="material-symbols-outlined text-[28px]">smart_toy</span>
-        </div>
-        <h3 class="font-headline-md text-headline-md mb-4">Agentic Execution</h3>
-        <p class="text-on-surface-variant">Autonomous agents that don't just chat—they execute. Deploy task-specific entities to handle coding, research, and design pipelines.</p>
-        <div class="mt-auto pt-8 flex -space-x-3">
-          <div class="w-10 h-10 rounded-full border-2 border-background bg-surface-container-high"></div>
-          <div class="w-10 h-10 rounded-full border-2 border-background bg-primary"></div>
-          <div class="w-10 h-10 rounded-full border-2 border-background bg-secondary"></div>
-          <div class="w-10 h-10 rounded-full border-2 border-background flex items-center justify-center bg-surface-variant text-[10px] font-bold">+12</div>
-        </div>
-      </div>
-      <div class="md:col-span-4 glass-card rounded-[2rem] p-10 flex flex-col justify-center hover:border-primary/30 transition-all">
-        <div class="w-12 h-12 rounded-xl bg-tertiary/10 flex items-center justify-center text-tertiary mb-6">
-          <span class="material-symbols-outlined text-[28px]">build</span>
-        </div>
-        <h3 class="font-headline-md text-headline-md mb-4">Infinite Tools</h3>
-        <p class="text-on-surface-variant">Connect to any API, database, or local file system. Orion's tool-calling engine is built for infinite extensibility.</p>
-      </div>
-      <div class="md:col-span-8 glass-card rounded-[2rem] p-10 flex flex-row items-center justify-between gap-8 group overflow-hidden">
-        <div class="flex-1">
-          <h3 class="font-headline-md text-headline-md mb-4">Developer First Infrastructure</h3>
-          <p class="text-on-surface-variant mb-6">Deploy locally or to the cloud with one command. Built with privacy and speed at the core.</p>
-          <div class="flex gap-4">
-            <span class="px-3 py-1 rounded bg-surface-container-highest font-code text-xs text-primary">npm install @orion/sdk</span>
-            <span class="material-symbols-outlined text-outline-variant cursor-pointer">content_copy</span>
-          </div>
-        </div>
+      <h1 class="font-display-lg text-[40px] md:text-[64px] leading-[1.05] tracking-tight mb-8 max-w-4xl mx-auto">
+        An AI research partner<br /><span class="text-primary">that runs on your own key.</span>
+      </h1>
+      <p class="text-on-surface-variant font-body-lg text-body-lg max-w-2xl mx-auto mb-12">
+        Orion sends each question to the right agent, searches the web and Wikipedia, and remembers your conversation.
+        Connect GitHub and its mentor reads your real repos to suggest what to build next.
+      </p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+        <button id="hero-get-started" class="shimmer-btn bg-primary text-on-primary font-bold px-10 py-4 rounded-xl text-lg flex items-center gap-3 transition-transform hover:scale-[1.02] active:scale-95">
+          Get started free <span class="material-symbols-outlined">arrow_forward</span>
+        </button>
+        <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer" class="glass-card text-on-surface font-medium px-10 py-4 rounded-xl text-lg flex items-center gap-3">
+          <span class="material-symbols-outlined">code</span> View the source
+        </a>
       </div>
     </div>
   </section>
 
-  <!-- Capability Showcase -->
-  <section class="py-32 bg-surface-container-lowest relative overflow-hidden">
-    <div class="absolute inset-0 opacity-10">
-      <div class="absolute top-0 left-0 w-full h-full" style="background-image: radial-gradient(circle at 2px 2px, rgb(var(--c-tint)) 1px, transparent 0); background-size: 40px 40px;"></div>
+  <!-- Features: what Orion really does -->
+  <section id="features" class="scroll-mt-20 py-24 px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto">
+    <h2 class="font-display-lg text-[32px] md:text-[40px] mb-12 text-center">What Orion does</h2>
+    <div class="tilt-grid grid grid-cols-1 md:grid-cols-12 gap-6">
+      ${feature({ span: 'md:col-span-7', icon: 'hub', tone: 'primary', title: 'Agents that route your question',
+    text: 'An orchestrator reads each message and hands it to the right specialist: a researcher that searches the web, Wikipedia and pages you link, or a coder for programming questions.' })}
+      ${feature({ span: 'md:col-span-5', icon: 'key', tone: 'secondary', title: 'Your own AI key',
+    text: 'Pick Groq, OpenAI or OpenRouter and any model. Orion tests the key before saving it, stores it encrypted, and never shows it again.' })}
+      ${feature({ span: 'md:col-span-5', icon: 'forum', tone: 'tertiary', title: 'Conversation memory',
+    text: 'Every chat is saved, and the last 20 messages travel with each question, so follow-ups just work.' })}
+      ${feature({ span: 'md:col-span-7', icon: 'school', tone: 'primary', title: 'GitHub developer mentor',
+    text: 'Connect GitHub and Orion reads your public repos and commits, writes a developer profile, and suggests three next projects, each tied to work you have already done.' })}
     </div>
-    <div class="max-w-container-max mx-auto px-margin-desktop grid md:grid-cols-2 gap-20 items-center">
+  </section>
+
+  <!-- How it works -->
+  <section id="how-it-works" class="scroll-mt-20 py-24 bg-surface-container-lowest relative">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop grid md:grid-cols-2 gap-16 items-center">
       <div>
-        <h2 class="font-display-lg text-[40px] mb-8 leading-tight">Mastering Complexity through Visual Logic</h2>
-        <div class="space-y-8">
-          <div class="flex gap-6">
-            <div class="flex-shrink-0 w-12 h-12 rounded-full border border-primary/40 flex items-center justify-center text-primary">01</div>
-            <div>
-              <h4 class="font-bold text-lg mb-1">Vectorized Semantic Mapping</h4>
-              <p class="text-on-surface-variant">Navigate large datasets through intuitive visual clusters that represent conceptual relationships.</p>
-            </div>
-          </div>
-          <div class="flex gap-6">
-            <div class="flex-shrink-0 w-12 h-12 rounded-full border border-primary/40 flex items-center justify-center text-primary">02</div>
-            <div>
-              <h4 class="font-bold text-lg mb-1">Predictive State Modeling</h4>
-              <p class="text-on-surface-variant">Forecast project outcomes with real-time simulations based on agentic behavior models.</p>
-            </div>
-          </div>
-          <div class="flex gap-6">
-            <div class="flex-shrink-0 w-12 h-12 rounded-full border border-primary/40 flex items-center justify-center text-primary">03</div>
-            <div>
-              <h4 class="font-bold text-lg mb-1">Zero-Latency Synthesis</h4>
-              <p class="text-on-surface-variant">Instant processing speeds optimized for deep learning clusters and edge devices alike.</p>
-            </div>
-          </div>
-        </div>
+        <h2 class="font-display-lg text-[32px] md:text-[40px] mb-8 leading-tight">Up and running in three steps</h2>
+        <ol class="space-y-8">
+          ${step('01', 'Create an account', 'With your email, or one click with Google.')}
+          ${step('02', 'Add your AI key', 'In Settings → AI model. Groq has a free tier, so you can start at no cost.')}
+          ${step('03', 'Ask, or connect GitHub', 'Chat with the agents, or sync your GitHub for a profile and project ideas.')}
+        </ol>
       </div>
-      <div class="relative aspect-square">
-        <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-[3rem] rotate-3 blur-2xl"></div>
-        <div class="relative w-full h-full glass-card rounded-[3rem] flex items-center justify-center p-8 overflow-hidden">
-          <div class="absolute inset-0 flex items-center justify-center opacity-50">
-            <div class="w-64 h-64 border border-tint/10 rounded-full animate-pulse"></div>
-            <div class="absolute w-48 h-48 border border-tint/5 rounded-full animate-ping"></div>
-          </div>
-        </div>
+      <div class="tilt-card glass-card rounded-[2rem] p-8 font-code text-sm space-y-3" aria-hidden="true">
+        <p class="text-on-surface-variant">you › what changed in Python 3.13?</p>
+        <p class="text-secondary">orchestrator › routing to the researcher</p>
+        <p class="text-secondary">researcher › searching the web and Wikipedia…</p>
+        <p class="text-on-surface">orion › Python 3.13 adds a new interactive shell, an experimental free-threaded build…</p>
       </div>
     </div>
   </section>
 
-  <!-- CTA Section -->
-  <section class="py-32 px-margin-desktop text-center">
-    <div class="max-w-4xl mx-auto glass-card p-16 rounded-[3rem] relative overflow-hidden">
-      <div class="absolute top-0 right-0 w-64 h-64 ethereal-glow opacity-20 -mr-32 -mt-32"></div>
-      <h2 class="font-display-lg text-[48px] mb-6">Ready to amplify your intelligence?</h2>
-      <p class="text-on-surface-variant text-body-lg mb-10 max-w-xl mx-auto">Join the elite cohort of engineers and creators already building with Orion AI.</p>
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
-        <button id="cta-create-account" class="bg-on-surface text-background font-bold px-12 py-4 rounded-xl hover:opacity-90 transition-all">Create Account</button>
-        <button class="border border-tint/10 px-12 py-4 rounded-xl hover:bg-tint/5 transition-all">Talk to Sales</button>
+  <!-- Security -->
+  <section id="security" class="scroll-mt-20 py-24 px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto grid md:grid-cols-2 gap-12 items-center">
+    <div>
+      <h2 class="font-display-lg text-[32px] md:text-[40px] mb-6 leading-tight">Built with security first</h2>
+      <p class="text-on-surface-variant mb-6">Orion is a portfolio project, built and reviewed problem by problem with the fixes written up.</p>
+      <a href="/privacy.html" class="text-primary underline">Read the privacy notice</a>
+    </div>
+    <ul class="tilt-card glass-card rounded-[2rem] p-8 space-y-4 text-on-surface">
+      ${check('AI keys encrypted at rest (AES-256-GCM), never sent back to the browser')}
+      ${check('Sessions in httpOnly cookies, revoked on log-out everywhere')}
+      ${check('Strict Content Security Policy: no inline or third-party scripts')}
+      ${check('Web fetching blocked from private and internal addresses')}
+      ${check('Rate limits on sign-in, chat and key checks')}
+    </ul>
+  </section>
+
+  <!-- Call to action -->
+  <section class="py-24 px-margin-mobile md:px-margin-desktop">
+    <div class="max-w-4xl mx-auto glass-card rounded-[2rem] p-10 md:p-16 text-center relative overflow-hidden">
+      <div class="ethereal-glow absolute inset-0 -z-10 pointer-events-none"></div>
+      <h2 class="font-display-lg text-[32px] md:text-[48px] mb-6">Ready to try it?</h2>
+      <p class="text-on-surface-variant mb-10 max-w-xl mx-auto">Free to use with your own AI key. No card, no trial.</p>
+      <div class="flex flex-col sm:flex-row justify-center gap-4">
+        <button id="cta-create-account" class="bg-on-surface text-background font-bold px-12 py-4 rounded-xl hover:opacity-90 transition-opacity">Create an account</button>
+        <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer" class="border border-outline-variant/40 px-12 py-4 rounded-xl hover:bg-tint/5 transition-colors">View on GitHub</a>
       </div>
     </div>
   </section>
 </main>
 
-<!-- Footer -->
-<footer class="w-full py-gutter bg-background border-t border-outline-variant/10">
-  <div class="flex flex-col md:flex-row justify-between items-center px-margin-desktop max-w-container-max mx-auto gap-8">
-    <div class="flex flex-col items-center md:items-start gap-4">
-      <span class="font-display-lg text-display-lg-mobile text-on-surface font-bold">Orion AI</span>
-      <p class="font-label-sm text-label-sm text-on-surface-variant tracking-wider">© 2024 Orion AI. Engineered for Intelligence.</p>
-    </div>
-    <div class="flex gap-8">
-      <a class="text-on-surface-variant font-label-sm text-label-sm hover:text-primary transition-colors underline uppercase tracking-widest" href="#">Privacy</a>
-      <a class="text-on-surface-variant font-label-sm text-label-sm hover:text-primary transition-colors underline uppercase tracking-widest" href="#">Terms</a>
-      <a class="text-on-surface-variant font-label-sm text-label-sm hover:text-primary transition-colors underline uppercase tracking-widest" href="#">API</a>
-      <a class="text-on-surface-variant font-label-sm text-label-sm hover:text-primary transition-colors underline uppercase tracking-widest" href="#">Status</a>
-    </div>
-    <div class="flex gap-4">
-      <button class="w-10 h-10 rounded-full border border-tint/5 flex items-center justify-center hover:bg-tint/5 transition-all">
-        <span class="material-symbols-outlined text-[20px]">public</span>
-      </button>
-      <button class="w-10 h-10 rounded-full border border-tint/5 flex items-center justify-center hover:bg-tint/5 transition-all">
-        <span class="material-symbols-outlined text-[20px]">terminal</span>
-      </button>
+<footer class="border-t border-outline-variant/10 py-10 px-margin-mobile md:px-margin-desktop">
+  <div class="max-w-container-max mx-auto flex flex-col md:flex-row justify-between items-center gap-4 text-on-surface-variant font-label-sm text-label-sm">
+    <span>© <span id="footer-year"></span> Orion · open-source portfolio project</span>
+    <div class="flex items-center gap-6 uppercase tracking-wider">
+      <a href="/privacy.html" class="hover:text-primary transition-colors">Privacy</a>
+      <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer" class="hover:text-primary transition-colors">GitHub</a>
     </div>
   </div>
 </footer>
@@ -192,17 +173,12 @@ export function init() {
   document.getElementById('nav-get-started')?.addEventListener('click', () => navigate('#/signup'));
   document.getElementById('hero-get-started')?.addEventListener('click', () => navigate('#/signup'));
   document.getElementById('cta-create-account')?.addEventListener('click', () => navigate('#/signup'));
+  document.getElementById('footer-year').textContent = String(new Date().getFullYear());
 
-  // Parallax effect for glows
-  const handleMouseMove = (e) => {
-    const x = e.clientX / window.innerWidth;
-    const y = e.clientY / window.innerHeight;
-    const glows = document.querySelectorAll('.ethereal-glow');
-    glows.forEach((glow, idx) => {
-      const speed = (idx + 1) * 20;
-      glow.style.transform = `translate(${x * speed}px, ${y * speed}px)`;
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const button of document.querySelectorAll('[data-scroll]')) {
+    button.addEventListener('click', () => {
+      document.getElementById(button.dataset.scroll)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
     });
-  };
-  document.addEventListener('mousemove', handleMouseMove);
-  return () => document.removeEventListener('mousemove', handleMouseMove);
+  }
 }

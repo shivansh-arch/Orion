@@ -34,7 +34,7 @@ export function render(mode) {
       <!-- Header Section -->
       <div class="text-center mb-8">
         <h1 class="font-display-lg text-display-lg-mobile text-on-surface mb-2" id="auth-title">${isLogin ? 'Welcome Back' : 'Join Orion AI'}</h1>
-        <p class="font-body-md text-on-surface-variant" id="auth-subtitle">${isLogin ? 'Access the next generation of computational elegance.' : 'Start your journey into high-performance intelligence.'}</p>
+        <p class="font-body-md text-on-surface-variant" id="auth-subtitle">${isLogin ? 'Sign in to carry on your conversations.' : 'Create an account, then add your own AI key.'}</p>
       </div>
 
       <!-- Error Display -->
@@ -83,7 +83,6 @@ export function render(mode) {
         <div class="space-y-2">
           <div class="flex justify-between items-center px-1">
             <label class="font-label-sm text-label-sm text-on-surface-variant">Password</label>
-            <a class="font-label-sm text-label-sm text-primary/80 hover:text-primary transition-colors ${isLogin ? '' : 'hidden'}" href="#" id="forgot-password">Forgot Password?</a>
           </div>
           <div class="relative group input-glow rounded-lg overflow-hidden">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-lg">lock</span>
@@ -114,11 +113,10 @@ export function render(mode) {
   <!-- Footer -->
   <footer class="relative z-10 w-full py-8 px-margin-desktop mt-auto border-t border-outline-variant/10">
     <div class="max-w-container-max mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-      <p class="font-label-sm text-label-sm text-on-surface-variant/60">© 2024 Orion AI. Engineered for Intelligence.</p>
+      <p class="font-label-sm text-label-sm text-on-surface-variant/60">Orion · open-source portfolio project</p>
       <div class="flex gap-6">
-        <a class="font-label-sm text-label-sm text-on-surface-variant/60 hover:text-primary transition-colors" href="#">Privacy</a>
-        <a class="font-label-sm text-label-sm text-on-surface-variant/60 hover:text-primary transition-colors" href="#">Terms</a>
-        <a class="font-label-sm text-label-sm text-on-surface-variant/60 hover:text-primary transition-colors" href="#">Status</a>
+        <a class="font-label-sm text-label-sm text-on-surface-variant/60 hover:text-primary transition-colors" href="/privacy.html">Privacy</a>
+        <a class="font-label-sm text-label-sm text-on-surface-variant/60 hover:text-primary transition-colors" href="https://github.com/shivansh-arch/Orion" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </footer>
@@ -145,7 +143,6 @@ export function init(mode) {
   const submitSpinner = document.getElementById('submit-spinner');
   const toggleText = document.getElementById('toggle-text');
   const fieldName = document.getElementById('field-name');
-  const forgotPassword = document.getElementById('forgot-password');
   const authError = document.getElementById('auth-error');
   const form = document.getElementById('auth-form');
   const emailInput = document.getElementById('input-email');
@@ -205,21 +202,19 @@ export function init(mode) {
       isLogin = !isLogin;
       if (isLogin) {
         authTitle.textContent = 'Welcome Back';
-        authSubtitle.textContent = 'Access the next generation of computational elegance.';
+        authSubtitle.textContent = 'Sign in to carry on your conversations.';
         submitText.textContent = 'Sign In';
         toggleText.textContent = "Don't have an account?";
         authToggle.textContent = 'Create Account';
         fieldName.classList.add('hidden');
-        forgotPassword.classList.remove('hidden');
         window.location.hash = '#/login';
       } else {
         authTitle.textContent = 'Join Orion AI';
-        authSubtitle.textContent = 'Start your journey into high-performance intelligence.';
+        authSubtitle.textContent = 'Create an account, then add your own AI key.';
         submitText.textContent = 'Create Account';
         toggleText.textContent = 'Already have an account?';
         authToggle.textContent = 'Sign In';
         fieldName.classList.remove('hidden');
-        forgotPassword.classList.add('hidden');
         window.location.hash = '#/signup';
       }
       authCard.style.opacity = '1';

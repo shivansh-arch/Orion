@@ -14,13 +14,13 @@ export function render() {
   return (
     '<div class="flex h-screen w-full relative overflow-hidden">' +
     // Left Sidebar
-    '<aside class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">' +
+    '<aside id="chat-sidebar" class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">' +
       '<div class="px-8 mb-8">' +
         '<div class="flex items-center gap-3 mb-1">' +
           '<span class="material-symbols-outlined text-primary text-3xl" style="font-variation-settings: \'FILL\' 1;">dataset</span>' +
           '<h1 class="font-display-lg text-[24px] font-semibold tracking-tighter text-primary">Orion AI</h1>' +
         '</div>' +
-        '<p class="text-on-surface-variant font-label-sm uppercase tracking-[0.2em] opacity-60">Computational Elegance</p>' +
+        '<p class="text-on-surface-variant font-label-sm uppercase tracking-[0.2em] opacity-60">Research partner</p>' +
       '</div>' +
       '<div class="px-6 mb-4">' +
         '<button id="new-chat-btn" class="w-full py-3 px-4 rounded-xl bg-primary text-on-primary font-semibold flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-lg shadow-primary/20">' +
@@ -30,16 +30,10 @@ export function render() {
       '<div id="conversation-list" class="flex-1 overflow-y-auto custom-scrollbar px-4 space-y-1 mb-4"></div>' +
       '<nav class="px-4 space-y-1 border-t border-outline-variant/10 pt-4">' +
         '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary font-bold border-r-2 border-primary bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="chat">' +
-          '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">dashboard</span><span>Dashboard</span>' +
+          '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">chat</span><span>Chat</span>' +
         '</a>' +
         '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
           '<span class="material-symbols-outlined">smart_toy</span><span>Agents</span>' +
-        '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
-          '<span class="material-symbols-outlined">memory</span><span>Memory</span>' +
-        '</a>' +
-        '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="agents">' +
-          '<span class="material-symbols-outlined">build</span><span>Tools</span>' +
         '</a>' +
         '<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant font-medium hover:bg-tint/5 transition-colors duration-200 cursor-pointer" data-nav="profile">' +
           '<span class="material-symbols-outlined">person</span><span>My Profile</span>' +
@@ -73,7 +67,7 @@ export function render() {
         '</div>' +
         '<div class="flex items-center gap-4">' +
           themeToggleHtml() +
-          '<button id="mobile-menu-btn" class="lg:hidden material-symbols-outlined text-on-surface-variant hover:text-primary cursor-pointer transition-all">menu</button>' +
+          '<button id="mobile-menu-btn" type="button" aria-controls="chat-sidebar" aria-expanded="false" aria-label="Show conversations" class="lg:hidden material-symbols-outlined text-on-surface-variant hover:text-primary cursor-pointer transition-all">menu</button>' +
         '</div>' +
       '</header>' +
 
@@ -215,6 +209,21 @@ export function init() {
 
   newChatBtn?.addEventListener('click', startNewChat);
   mobileNewChat?.addEventListener('click', startNewChat);
+
+  // Phones: the conversation sidebar is hidden (lg:flex); the menu button slides it over the chat.
+  const sidebar = document.getElementById('chat-sidebar');
+  const menuBtn = document.getElementById('mobile-menu-btn');
+  function setSidebarOpen(open) {
+    sidebar.classList.toggle('hidden', !open);
+    sidebar.classList.toggle('flex', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+  }
+  menuBtn?.addEventListener('click', () => setSidebarOpen(sidebar.classList.contains('hidden')));
+  // Picking a conversation or a page closes it again.
+  sidebar?.addEventListener('click', (event) => {
+    if (event.target.closest('.delete-conv-btn')) return; // deleting keeps the list open
+    if (event.target.closest('.conversation-item, [data-nav], #new-chat-btn')) setSidebarOpen(false);
+  });
 
   // Send message
   async function sendMessage() {

@@ -31,7 +31,7 @@ export function render() {
   <aside class="fixed h-screen w-[280px] left-0 top-0 bg-surface-container-lowest/80 backdrop-blur-xl border-r border-outline-variant/10 shadow-sm flex flex-col py-margin-desktop z-40 hidden lg:flex">
     <div class="px-8 mb-12">
       <div class="font-display-lg text-display-lg font-semibold tracking-tighter text-primary">Orion AI</div>
-      <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest mt-1 opacity-60">Computational Elegance</div>
+      <div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest mt-1 opacity-60">Research partner</div>
     </div>
     <nav class="flex-1 px-4 space-y-1">
       <a class="${NAV}" data-nav="chat"><span class="material-symbols-outlined group-hover:text-primary">dashboard</span><span>Dashboard</span></a>
