@@ -3,14 +3,14 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const defaultAuth = require("../middleware/auth");
-const { requireAi } = require("../lib/aiSwitch");
+const { CORE_WAKE_TIMEOUT_MS, WAKING_MESSAGE, requireAi } = require("../lib/aiSwitch");
 const GithubConnection = require("../model/GithubConnection");
 const OAuthState = require("../model/OAuthState");
 const { buildAuthorizeUrl, exchangeCode, fetchGithubUser } = require("../lib/githubOAuth");
 const { decryptToken, encryptToken } = require("../lib/tokenCrypto");
 
 const STATE_TTL_MS = 10 * 60 * 1000;
-const CORE_TIMEOUT_MS = 15000;
+const CORE_TIMEOUT_MS = CORE_WAKE_TIMEOUT_MS;
 const SUCCESS_REDIRECT = "/#/profile";
 const ERROR_REDIRECT = "/#/settings?github=error";
 // The one failure the user can fix themselves, so Settings explains it.
@@ -156,6 +156,9 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, a
             res.status(502).json({ error: "Could not start the sync. Please try again." });
         } catch (err) {
             console.error(`github sync start failed user=${req.user.id} reason=${err.name}`);
+            if (err.name === "TimeoutError") {
+                return res.status(504).json({ error: WAKING_MESSAGE, code: "ai_waking" });
+            }
             res.status(502).json({ error: "Could not start the sync. Please try again." });
         }
     });

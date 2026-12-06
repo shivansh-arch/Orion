@@ -4,11 +4,11 @@
 const express = require("express");
 
 const defaultAuth = require("../middleware/auth");
-const { AI_OFF_MESSAGE } = require("../lib/aiSwitch");
+const { AI_OFF_MESSAGE, CORE_WAKE_TIMEOUT_MS, WAKING_MESSAGE } = require("../lib/aiSwitch");
 const { validateAiSettings } = require("../lib/aiSettings");
 
 // Two tiny calls; a slow provider or a cold-starting core needs some room.
-const CHECK_TIMEOUT_MS = 30000;
+const CHECK_TIMEOUT_MS = CORE_WAKE_TIMEOUT_MS;
 const CHECK_FAILED = "Orion couldn't test your key right now. Please try again.";
 
 const passThrough = (req, res, next) => next();
@@ -41,6 +41,9 @@ function createAiSettingsRouter({ coreUrl, internalKey, store, fetchImpl = fetch
             });
         } catch (err) {
             console.error(`ai settings check failed user=${req.user.id} reason=${err.name}`);
+            if (err.name === "TimeoutError") {
+                return res.status(504).json({ error: WAKING_MESSAGE, code: "ai_waking" });
+            }
             return res.status(502).json({ error: CHECK_FAILED });
         }
 

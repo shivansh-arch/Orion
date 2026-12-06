@@ -3,6 +3,11 @@
 // No saved settings for this user: they are pointed to Settings ("no_ai_key").
 const AI_OFF_MESSAGE = "Orion's AI is switched off on this server.";
 const NO_KEY_MESSAGE = "Add your AI provider and API key in Settings → AI model to start chatting.";
+// The free Render plan puts the Python core to sleep after 15 idle minutes; the
+// first request after that waits for it to start (about 30-60 s). Calls to the
+// core allow at least this long, and say so plainly when even that runs out.
+const CORE_WAKE_TIMEOUT_MS = 90000;
+const WAKING_MESSAGE = "Orion's AI is waking up after a rest. Please try again in a minute.";
 
 // After auth: sets req.aiCredentials = { provider, model, apiKey } for the route.
 function requireAi(coreUrl, store) {
@@ -25,4 +30,4 @@ function requireAi(coreUrl, store) {
     };
 }
 
-module.exports = { AI_OFF_MESSAGE, NO_KEY_MESSAGE, requireAi };
+module.exports = { AI_OFF_MESSAGE, CORE_WAKE_TIMEOUT_MS, NO_KEY_MESSAGE, WAKING_MESSAGE, requireAi };

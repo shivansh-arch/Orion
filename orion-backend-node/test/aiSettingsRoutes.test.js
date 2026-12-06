@@ -167,3 +167,17 @@ test("all routes need a session", async () => {
     }
     assert.equal(coreCalls.length, 0);
 });
+
+test("a core still waking up past the limit gets the waking-up message", async () => {
+    const { WAKING_MESSAGE, CORE_WAKE_TIMEOUT_MS } = require("../lib/aiSwitch");
+    assert.equal(CORE_WAKE_TIMEOUT_MS, 90000);
+    coreReply = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    const res = await fetch(`${base}/settings/ai`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Cookie: `${SESSION_COOKIE}=${token}` },
+        body: JSON.stringify(SETTINGS),
+    });
+    assert.equal(res.status, 504);
+    assert.deepEqual(await res.json(), { error: WAKING_MESSAGE, code: "ai_waking" });
+    assert.equal(await AiSettings.countDocuments({}), 0);
+});

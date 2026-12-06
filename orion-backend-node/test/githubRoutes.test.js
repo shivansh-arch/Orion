@@ -41,6 +41,7 @@ let coreReply = { status: 202, body: { status: "syncing" } };
 async function fakeGithub(url, options = {}) {
     if (url === `${CORE}/mentor/sync`) {
         coreCalls.push({ headers: options.headers, body: JSON.parse(options.body) });
+        if (coreReply instanceof Error) throw coreReply;
         return { ok: coreReply.status < 300, status: coreReply.status, json: async () => coreReply.body };
     }
     if (url === "https://github.com/login/oauth/access_token") {
@@ -298,4 +299,13 @@ test("an unreachable or failing core answers 502", async () => {
     const res = await call("POST", "/github/sync", { user: userA });
     assert.equal(res.status, 502);
     assert.deepEqual(await res.json(), { error: "Could not start the sync. Please try again." });
+});
+
+test("a core still waking up past the limit gets the waking-up message", async () => {
+    const { WAKING_MESSAGE } = require("../lib/aiSwitch");
+    await connectAs(userA, "code-a");
+    coreReply = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    const res = await call("POST", "/github/sync", { user: userA });
+    assert.equal(res.status, 504);
+    assert.deepEqual(await res.json(), { error: WAKING_MESSAGE, code: "ai_waking" });
 });
