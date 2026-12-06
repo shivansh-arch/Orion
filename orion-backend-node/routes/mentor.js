@@ -7,12 +7,13 @@ const MAX_TEXT_LENGTH = 2000;
 // Live mentor calls took up to ~40 s when Groq rate-limits.
 const CORE_TIMEOUT_MS = 90000;
 const SESSION_ID = /^[0-9a-f]{32}$/;
-// Errors the core words for the user; anything else is hidden behind a 502.
-const PASS_THROUGH = new Set([200, 404, 409, 503]);
+// Errors the core words for the user (424: the user's AI provider failed);
+// anything else is hidden behind a 502.
+const PASS_THROUGH = new Set([200, 404, 409, 424, 503]);
 
 const passThrough = (req, res, next) => next();
 
-function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter = passThrough, timeoutMs = CORE_TIMEOUT_MS, auth = defaultAuth }) {
+function createMentorRouter({ coreUrl, internalKey, aiStore, fetchImpl = fetch, limiter = passThrough, timeoutMs = CORE_TIMEOUT_MS, auth = defaultAuth }) {
     const router = express.Router();
 
     // Never logs the text: only who, which step and what went wrong.
@@ -21,7 +22,8 @@ function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter =
             const response = await fetchImpl(`${coreUrl}${path}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-Orion-Internal-Key": internalKey },
-                body: JSON.stringify(body),
+                // The user's own provider, model and key, for this one step.
+                body: JSON.stringify({ ...body, llm: req.aiCredentials }),
                 signal: AbortSignal.timeout(timeoutMs),
             });
             if (PASS_THROUGH.has(response.status)) {
@@ -55,7 +57,7 @@ function createMentorRouter({ coreUrl, internalKey, fetchImpl = fetch, limiter =
         };
     }
 
-    const aiOn = requireAi(coreUrl);
+    const aiOn = requireAi(coreUrl, aiStore);
 
     router.post("/sessions", auth, aiOn, limiter, (req, res) =>
         forward(req, res, "start", "/mentor/sessions", { userId: req.user.id.toString() }));

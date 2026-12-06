@@ -117,6 +117,7 @@ app.use("/github", createGithubRouter({
     config: github,
     coreUrl: ORION_BACKEND_URL,
     internalKey: process.env.ORION_INTERNAL_KEY,
+    aiStore,
     // A full sync costs ~140 GitHub requests and an LLM call: 3 per 15 minutes per user.
     syncLimiter: limiter({ windowMs: FIFTEEN_MINUTES, limit: 3, keyGenerator: (req) => req.user.id }),
 }));
@@ -133,6 +134,7 @@ app.use("/settings/ai", createAiSettingsRouter({
 app.use("/mentor", createMentorRouter({
     coreUrl: ORION_BACKEND_URL,
     internalKey: process.env.ORION_INTERNAL_KEY,
+    aiStore,
     limiter: limiter({ windowMs: 60 * 1000, limit: 20, keyGenerator: (req) => req.user.id }),
 }));
 
@@ -248,7 +250,7 @@ app.delete("/conversations/:id", auth, async (req, res) => {
     }
 });
 
-app.post("/chat", auth, requireAi(ORION_BACKEND_URL), chatLimiter, async (req, res) => {
+app.post("/chat", auth, requireAi(ORION_BACKEND_URL, aiStore), chatLimiter, async (req, res) => {
     const startedAt = Date.now();
     try {
         if (!req.user || !req.user.id) {
@@ -342,6 +344,8 @@ app.post("/chat", auth, requireAi(ORION_BACKEND_URL), chatLimiter, async (req, r
                     query: userMessage,
                     conversationId: currentConversationId.toString(),
                     history: formattedHistory,
+                    // The user's own provider, model and key, for this one reply.
+                    llm: req.aiCredentials,
                 }),
                 signal: controller.signal,
             });
@@ -354,6 +358,18 @@ app.post("/chat", auth, requireAi(ORION_BACKEND_URL), chatLimiter, async (req, r
             });
         } finally {
             clearTimeout(timeoutId);
+        }
+
+        if (response.status === 424) {
+            // The user's AI provider failed (bad key, unknown model, rate limit):
+            // the core words it for the user, never echoing the key.
+            const failure = await response.json();
+            console.error(`chat provider failed user=${req.user.id} code=${failure.code}`);
+            return res.status(424).json({
+                error: failure.error,
+                code: failure.code,
+                conversationId: currentConversationId.toString(),
+            });
         }
 
         if (!response.ok) {

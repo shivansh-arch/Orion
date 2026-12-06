@@ -33,6 +33,8 @@ const auth = createAuth({ findUser: async () => ({ email: "x@orion.local", sessi
 const githubUsers = { "code-a": { id: 101, login: "alice" }, "code-a2": { id: 102, login: "alice-alt" } };
 const CORE = "http://core.test";
 const INTERNAL_KEY = "internal-test-key";
+const LLM = { provider: "groq", model: "openai/gpt-oss-20b", apiKey: "gsk_live_secret_key_9876" };
+const aiStore = { load: async () => LLM };
 const coreCalls = [];
 let coreReply = { status: 202, body: { status: "syncing" } };
 
@@ -60,7 +62,7 @@ function startApp(routerConfig) {
     const app = express();
     app.use(cookieParser());
     app.use(express.json());
-    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub, coreUrl: CORE, internalKey: INTERNAL_KEY, auth }));
+    app.use("/github", createGithubRouter({ config: routerConfig, fetchImpl: fakeGithub, coreUrl: CORE, internalKey: INTERNAL_KEY, auth, aiStore }));
     return new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -257,7 +259,7 @@ test("sync answers ai_off when AI is off, before looking for a connection", asyn
     const app = express();
     app.use(cookieParser());
     app.use(express.json());
-    app.use("/github", createGithubRouter({ config, fetchImpl: fakeGithub, coreUrl: undefined, internalKey: INTERNAL_KEY, auth }));
+    app.use("/github", createGithubRouter({ config, fetchImpl: fakeGithub, coreUrl: undefined, internalKey: INTERNAL_KEY, auth, aiStore }));
     const offServer = await new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -271,7 +273,7 @@ test("sync answers ai_off when AI is off, before looking for a connection", asyn
     }
 });
 
-test("sync sends the decrypted token, login and user id to the core with the internal key", async () => {
+test("sync sends the decrypted token, login, user id and the user's llm to the core with the internal key", async () => {
     await connectAs(userA, "code-a");
     const res = await call("POST", "/github/sync", { user: userA });
 
@@ -279,7 +281,7 @@ test("sync sends the decrypted token, login and user id to the core with the int
     assert.deepEqual(await res.json(), { status: "syncing" });
     assert.equal(coreCalls.length, 1);
     assert.equal(coreCalls[0].headers["X-Orion-Internal-Key"], INTERNAL_KEY);
-    assert.deepEqual(coreCalls[0].body, { userId: userA.toString(), githubToken: "tok-code-a", githubLogin: "alice" });
+    assert.deepEqual(coreCalls[0].body, { userId: userA.toString(), githubToken: "tok-code-a", githubLogin: "alice", llm: LLM });
 });
 
 test("a sync already running is passed through as 409", async () => {

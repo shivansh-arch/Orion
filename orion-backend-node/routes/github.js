@@ -30,7 +30,7 @@ async function purgeSyncedData(userId) {
 
 const passThrough = (req, res, next) => next();
 
-function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, syncLimiter = passThrough, auth = defaultAuth }) {
+function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, aiStore, syncLimiter = passThrough, auth = defaultAuth }) {
     const router = express.Router();
 
     router.use((req, res, next) => {
@@ -129,7 +129,7 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
     });
 
     // Hands the decrypted token to the Python core for this one sync; it never stores it.
-    router.post("/sync", auth, requireAi(coreUrl), syncLimiter, async (req, res) => {
+    router.post("/sync", auth, requireAi(coreUrl, aiStore), syncLimiter, async (req, res) => {
         try {
             const conn = await GithubConnection.findOne({ userId: req.user.id }).lean();
             if (!conn) {
@@ -143,6 +143,8 @@ function createGithubRouter({ config, fetchImpl = fetch, coreUrl, internalKey, s
                     userId: req.user.id.toString(),
                     githubToken: decryptToken(conn.tokenEncrypted, config.tokenKey),
                     githubLogin: conn.login,
+                    // The profile build runs on the user's own AI key.
+                    llm: req.aiCredentials,
                 }),
                 signal: AbortSignal.timeout(CORE_TIMEOUT_MS),
             });

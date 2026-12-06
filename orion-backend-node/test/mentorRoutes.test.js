@@ -13,6 +13,8 @@ const CORE = "http://core.test";
 const INTERNAL_KEY = "internal-test-key";
 const USER = "6b05e38475144e2cb81a3563";
 const SESSION = "a".repeat(32);
+const LLM = { provider: "groq", model: "openai/gpt-oss-20b", apiKey: "gsk_live_secret_key_9876" };
+const aiStore = { load: async (id) => (id === USER ? LLM : null) };
 const token = jwt.sign({ id: USER, email: "x@orion.local", sv: 0 }, process.env.JWT_SECRET);
 // No database here: the session-version lookup is stubbed (covered in authRoutes.test.js).
 const auth = createAuth({ findUser: async () => ({ email: "x@orion.local", sessionVersion: 0 }) });
@@ -35,7 +37,7 @@ test.before(async () => {
     const app = express();
     app.use(cookieParser());
     app.use(express.json());
-    app.use("/mentor", createMentorRouter({ coreUrl: CORE, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth }));
+    app.use("/mentor", createMentorRouter({ coreUrl: CORE, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth, aiStore }));
     server = await new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -48,7 +50,7 @@ test("mentor routes answer ai_off and never call the core when AI is off", async
     const app = express();
     app.use(cookieParser());
     app.use(express.json());
-    app.use("/mentor", createMentorRouter({ coreUrl: undefined, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth }));
+    app.use("/mentor", createMentorRouter({ coreUrl: undefined, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth, aiStore }));
     const offServer = await new Promise((resolve) => {
         const s = app.listen(0, () => resolve(s));
     });
@@ -97,7 +99,7 @@ test("start sends the logged-in user's id to the core with the internal key", as
     assert.deepEqual(await res.json(), { status: "asking", question: "What for?" });
     assert.equal(coreCalls[0].url, `${CORE}/mentor/sessions`);
     assert.equal(coreCalls[0].headers["X-Orion-Internal-Key"], INTERNAL_KEY);
-    assert.deepEqual(coreCalls[0].body, { userId: USER });
+    assert.deepEqual(coreCalls[0].body, { userId: USER, llm: LLM });
 });
 
 test("answer and revise forward the session, the JWT's user id and the text only", async () => {
@@ -106,7 +108,7 @@ test("answer and revise forward the session, the JWT's user id and the text only
         const res = await post(`/mentor/sessions/${SESSION}/${step}`, { text: "two weekends", userId: "someone-else", extra: 1 });
         assert.equal(res.status, 200, step);
         assert.equal(coreCalls[0].url, `${CORE}/mentor/sessions/${SESSION}/${step}`);
-        assert.deepEqual(coreCalls[0].body, { userId: USER, text: "two weekends" });
+        assert.deepEqual(coreCalls[0].body, { userId: USER, text: "two weekends", llm: LLM });
     }
 });
 
@@ -125,8 +127,8 @@ test("a malformed session id is 404 without reaching the core", async () => {
     assert.equal(coreCalls.length, 0);
 });
 
-test("the core's 404, 409 and 503 errors are passed through", async () => {
-    for (const status of [404, 409, 503]) {
+test("the core's 404, 409, 424 and 503 errors are passed through", async () => {
+    for (const status of [404, 409, 424, 503]) {
         coreReply = { status, body: { error: `core said ${status}` } };
         const res = await post(`/mentor/sessions/${SESSION}/answer`, { text: "x" });
         assert.equal(res.status, status);
@@ -164,4 +166,27 @@ test("answer text never reaches the logs", async () => {
     }
     assert.ok(logged.length > 0);
     assert.ok(logged.every((line) => !line.includes("my private plans")), logged.join("\n"));
+});
+
+test("a user without an AI key gets 409 no_ai_key and the core is never called", async () => {
+    const app = express();
+    app.use(cookieParser());
+    app.use(express.json());
+    const noKeys = { load: async () => null };
+    app.use("/mentor", createMentorRouter({ coreUrl: CORE, internalKey: INTERNAL_KEY, fetchImpl: fakeCore, auth, aiStore: noKeys }));
+    const keyless = await new Promise((resolve) => {
+        const s = app.listen(0, () => resolve(s));
+    });
+    try {
+        const res = await fetch(`http://127.0.0.1:${keyless.address().port}/mentor/sessions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Cookie: `${SESSION_COOKIE}=${token}` },
+            body: "{}",
+        });
+        assert.equal(res.status, 409);
+        assert.equal((await res.json()).code, "no_ai_key");
+        assert.equal(coreCalls.length, 0);
+    } finally {
+        keyless.close();
+    }
 });
