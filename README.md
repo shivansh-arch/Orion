@@ -1,28 +1,50 @@
 # 🛰️ Orion — Multi-Agent AI System
 
-Orion is a multi-agent AI system built around the ReAct pattern (Thought → Action → Observation). A query comes in, an LLM-based orchestrator decides whether it needs research or code execution, and a specialist agent handles it using real tools — web search, webpage extraction, or Python execution — rather than just generating text. For multi-step requests, a Planner breaks the query into a task list and routes each step through the same pipeline.
+**Live:** https://orion-dvpc.onrender.com · open source · bring your own AI key
 
-The project is also a working example of taking a single-user CLI prototype and rebuilding it for multi-user web use: the original agents were refactored to be stateless, wrapped in a FastAPI service, and put behind a Node.js/Express layer that owns authentication (JWT) and persistence (MongoDB) — so conversation history survives across requests without leaking between users. A Vite-served web client sits on top and talks only to the Node API.
+Orion is an AI research partner. An orchestrator reads each message and hands it to a specialist agent: a **researcher** that searches the web and Wikipedia and reads pages you link, or a **coder** for programming. Conversations are saved and remembered. Connect GitHub and a **developer mentor** reads your real public repos, writes a developer profile and suggests what to build next.
+
+It runs on **your own AI key** (Groq, OpenAI or OpenRouter). Orion tests the key before saving it, stores it encrypted (AES-256-GCM) and never sends it back to the browser, so the site costs nothing to keep open to everyone.
+
+| Homepage (dark) | Chat (light) |
+|---|---|
+| ![Orion homepage with the 3D Orion constellation](docs/screenshots/home-dark.png) | ![Chat with the 3D planet and starter questions](docs/screenshots/chat-light.png) |
+| **Agents (light)** | **Phone** |
+| ![The Agents page](docs/screenshots/agents-light.png) | <img src="docs/screenshots/chat-phone.png" alt="Chat on a phone" width="260" /> |
+
+> The free hosting sleeps after 15 minutes without visitors, so the first visit can take about a minute, and the first answer another minute while the AI service wakes up.
+
+### Try it
+
+1. Open the [live site](https://orion-dvpc.onrender.com) and create an account (email, or Continue with Google).
+2. **Settings → AI model:** pick a provider and paste an API key. [Groq](https://console.groq.com/keys) has a free tier.
+3. Ask anything in **Chat**, or connect GitHub in Settings and open **My Profile**.
+
+### How it is built
+
+Orion uses the ReAct pattern (Thought → Action → Observation): agents call real tools through native function calling rather than just generating text, and a Planner splits multi-step requests into tasks that go through the same pipeline.
+
+It started as a single-user CLI prototype and was rebuilt for many users: the agents were made stateless and wrapped in a FastAPI service, behind a Node.js/Express layer that owns sign-in (httpOnly session cookies), users' encrypted AI keys and persistence (MongoDB), so history survives across requests without leaking between users. A Vite web client sits on top and talks only to the Node API.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U[Web client<br/>orion-frontend] -->|JWT + message| N[Node API<br/>orion-backend-node]
-    N <-->|users / conversations| DB[(MongoDB Atlas)]
-    N -->|POST /agent/run| P[FastAPI<br/>orion-core]
+    U[Web client<br/>orion-frontend] -->|session cookie + message| N[Node API<br/>orion-backend-node]
+    N <-->|users / conversations / encrypted keys| DB[(MongoDB Atlas)]
+    N -->|POST /agent/run + the user's key| P[FastAPI<br/>orion-core]
     P --> O{Orchestrator}
     O -->|research| R[Researcher Agent]
     O -->|code| C[Coder Agent]
     R --> S[Exa + Wikipedia search]
-    C --> X[Python execution]
-    R --> L[[Groq LLM]]
+    C --> X[Python in a Docker sandbox<br/>local installs only]
+    R --> L[[The user's LLM<br/>Groq / OpenAI / OpenRouter]]
     C --> L
     O --> L
     L --> P --> N --> U
 ```
 
-The Node API is the only thing a client talks to. It authenticates the request, loads conversation history from MongoDB, and forwards the query to the Python API, which routes it to the right agent and returns a plain-text answer. A full request-by-request walkthrough lives in [`REPOSITORY_GUIDE.md`](./REPOSITORY_GUIDE.md).
+The Node API is the only thing a client talks to. It checks the session, loads conversation history from MongoDB, decrypts the user's AI settings and forwards the query with them to the Python API, which routes it to the right agent and returns the answer. The key is used for that one request and never stored by Python. A full request-by-request walkthrough lives in [`REPOSITORY_GUIDE.md`](./REPOSITORY_GUIDE.md).
 
 ## Concepts implemented
 
@@ -31,16 +53,19 @@ The Node API is the only thing a client talks to. It authenticates the request, 
 - Plan → Execute decomposition for multi-step requests
 - Stateless agent design for safe multi-user, concurrent use
 - Conversation memory with automatic summarization
-- Persisted, authenticated multi-user chat (JWT + MongoDB)
+- Persisted, authenticated multi-user chat (httpOnly session cookies, revocable on log-out, + MongoDB)
+- Bring your own key: per-user provider, model and API key, tested before saving and encrypted at rest
 - GitHub OAuth with an encrypted, per-user token (AES-256-GCM)
 - An LLM-written developer profile and a next-project mentor, grounded in the user's real repos
+- Defence in depth: strict CSP, SSRF-safe page fetching, rate limits, a locked-down code sandbox
+- A hand-written 3D renderer (perspective projection on a 2D canvas) for the homepage constellation and the app's starfield
 
 ## Tech stack
 
 **Python — `orion-core/`**
 - FastAPI + Uvicorn — HTTP interface consumed by the Node backend
-- Groq (`openai/gpt-oss-20b`), via an OpenAI-compatible client — LLM inference
-- Exa API, with a Wikipedia fallback — web search
+- The user's own provider through an OpenAI-compatible client — Groq, OpenAI or OpenRouter, any model
+- Exa API when `EXA_API_KEY` is set, otherwise Wikipedia — web search (the live site uses Wikipedia)
 - trafilatura, with a BeautifulSoup fallback — webpage content extraction
 - Streamlit — local single-user UI (legacy — see Known Limitations)
 - SpeechRecognition + pyttsx3 — optional local voice I/O for `main.py` only (not used by the deployed API)
@@ -48,14 +73,19 @@ The Node API is the only thing a client talks to. It authenticates the request, 
 **Node.js — `orion-backend-node/`**
 - Express — HTTP server
 - MongoDB Atlas + Mongoose — users, conversations, messages
-- JWT + bcrypt — authentication
+- bcrypt + signed session cookies (httpOnly, revoked on log-out) — authentication
+- Google and GitHub sign-in (OAuth with PKCE)
+- AES-256-GCM — encrypts users' AI keys and GitHub tokens
 
 **Frontend — `orion-frontend/`**
 - Vanilla JavaScript single-page app with hash routing, served by Vite
 - Tailwind CSS v3, built by Vite through PostCSS (`tailwind.config.js` holds the theme); no third-party scripts
 - A strict Content-Security-Policy in `index.html`: only Orion's own script files run (`script-src 'self'`), so injected `<script>` tags and `onclick=` handlers are blocked
-- Pages: landing, login/signup (with "Continue with Google / GitHub" when configured), chat, agents, settings (including sign-in methods), My Profile
-- The Vite dev server proxies `/auth`, `/chat`, `/conversations`, `/github` and `/mentor` to the Node API — it never calls the Python service directly
+- Pages: landing, login/signup (with "Continue with Google / GitHub" when configured), chat, agents, settings (AI model, sign-in methods, GitHub, appearance), My Profile
+- One shared app shell (`src/components/shell.js`): sidebar, phone bar and a drifting 3D starfield behind every page
+- Light and dark mode from one palette (`src/theme/palette.js`): follows the device on the first visit, then remembers the choice, with no flash on load
+- The homepage's 3D Orion is the real constellation, placed by each star's sky position and distance from Earth; every animation pauses for reduced motion and hidden tabs
+- The Vite dev server proxies `/auth`, `/chat`, `/conversations`, `/github`, `/mentor` and `/settings/ai` to the Node API — it never calls the Python service directly
 
 ## Project structure
 
@@ -77,7 +107,7 @@ Orion/
 │   └── requirements.txt
 ├── orion-backend-node/         # Node.js auth + persistence API
 │   ├── server.js               # entry point — mounts /auth, defines /chat and /conversations
-│   ├── middleware/auth.js      # JWT verification
+│   ├── middleware/auth.js      # checks the session cookie (a signed JWT)
 │   ├── routes/auto.js          # /auth/signup, /auth/login, /auth/me, /auth/logout
 │   ├── routes/signIn.js        # Google / GitHub sign-in (start, callback)
 │   ├── routes/github.js        # GitHub connect, callback, status, sync, disconnect
@@ -88,7 +118,13 @@ Orion/
 ├── orion-frontend/             # Vite web client
 │   ├── index.html
 │   ├── vite.config.js          # dev server + proxy to the Node API
-│   └── src/                    # router, API wrapper, auth helpers, pages/
+│   ├── public/theme-init.js    # picks light or dark before the page paints
+│   └── src/
+│       ├── pages/              # landing, auth, chat, agents, profile, settings
+│       ├── components/shell.js # shared sidebar, phone bar, space backdrop
+│       ├── theme/              # palette and light/dark switching
+│       └── utils/              # 3D constellation, starfield, tilt, markdown, view helpers
+├── render.yaml                 # Render Blueprint: the two hosted services
 ├── docker-compose.yml          # runs all three services together
 └── REPOSITORY_GUIDE.md         # full file-by-file walkthrough
 ```
@@ -106,6 +142,9 @@ Orion/
 | POST | `/auth/:provider/link` | Cookie | Start linking Google / GitHub to your account (returns the provider URL) |
 | DELETE | `/auth/identities/:provider` | Cookie | Unlink a provider (refused if it is your last way to sign in) |
 | POST | `/auth/logout` | Cookie | Log out everywhere (revokes every copy of the session) |
+| GET | `/settings/ai` | Cookie | Your saved provider and model (never the key) |
+| PUT | `/settings/ai` | Cookie | Test and save provider, model and API key (encrypted) |
+| DELETE | `/settings/ai` | Cookie | Remove your AI key |
 | POST | `/chat` | Cookie | Send a message (creates or continues a conversation) |
 | GET | `/conversations` | Cookie | List your conversations |
 | GET | `/conversations/:id/messages` | Cookie | Load a conversation's messages |
@@ -237,7 +276,7 @@ curl -b jar -X POST http://localhost:5000/auth/logout   # revokes every copy of 
 ```bash
 cd orion-core && python -m pytest tests     # Python: agents, mentor, API
 cd orion-backend-node && npm test           # Node: auth, GitHub and mentor routes (needs MongoDB running)
-cd orion-frontend && npm test               # Frontend: escaping and page helpers
+cd orion-frontend && npm test               # Frontend: theme, 3D canvases, shared shell, no dead controls, CSP
 ```
 
 ## Deploy to Render
@@ -290,8 +329,9 @@ The older content agent (`orion-core/src/content_agent/`, GitHub activity → so
 - **Code execution needs Docker.** `run_python_code` runs in a locked-down container (`ORION_SANDBOX=docker`, the default) and refuses to run without Docker. Hosts without Docker, such as most free tiers, need it switched off.
 - **The built frontend is served by Node.** In production Node serves `orion-frontend/dist` on the same origin as the API; in development the Vite proxy does that job.
 - **The CSP is also an HTTP header.** Node sends it on every response with `frame-ancestors 'none'` (`lib/securityHeaders.js`); the `<meta>` tag stays for the Vite dev server, and a test keeps the two in step. It doesn't report violations yet. Styles still allow `'unsafe-inline'` because of a few inline `style=` attributes.
-- **One shared Groq key.** The free tier allows about 8,000 tokens per minute for everyone together; the plan is for each user to bring their own key.
-- **Bring your own key:** each user's own Groq, OpenAI or OpenRouter key and model, tested before saving and stored encrypted; the Python core is deployed as its own Render service.
+- **Free hosting sleeps.** Both Render services sleep after 15 minutes idle; Node waits up to 90 s for the AI service and says when it is waking up.
+- **Code runs only on local installs.** The hosted site has no Docker, so the coder explains code there without running it.
+- **No password reset yet.** It needs an email service.
 - **Next up:** Claude as a provider (through the official Anthropic SDK).
 
 ## Learn more
