@@ -1,5 +1,6 @@
 import { getUserEmail } from '../auth.js';
 import { initShell, mobileNavHtml, sidebarHtml, spaceBackdropHtml } from '../components/shell.js';
+import { attachReveal } from '../utils/reveal.js';
 import { attachTilt } from '../utils/tilt.js';
 import { navigate } from '../router.js';
 
@@ -22,25 +23,25 @@ export function render() {
       <section class="mb-16">
         <h3 class="flex items-center gap-2 font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant mb-6"><span class="material-symbols-outlined text-[20px]">smart_toy</span>Agents</h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <article class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
+          <article data-reveal class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
             <div class="flex items-center gap-4">
-              <span class="w-12 h-12 rounded-xl flex items-center justify-center bg-primary/10 text-primary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">hub</span></span>
+              <span class="tilt-pop w-12 h-12 rounded-xl flex items-center justify-center bg-primary/10 text-primary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">hub</span></span>
               <h3 class="font-headline-md text-headline-md">Orchestrator</h3>
             </div>
             <p class="text-on-surface-variant">Reads your message and decides who should answer it: the researcher for facts and current events, the coder for programming.</p>
             <div class="flex flex-wrap gap-2 mt-auto"><span class="px-2 py-1 rounded bg-tint/5 text-on-surface-variant font-code text-xs">routes each message</span></div>
           </article>
-          <article class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
+          <article data-reveal class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
             <div class="flex items-center gap-4">
-              <span class="w-12 h-12 rounded-xl flex items-center justify-center bg-secondary/10 text-secondary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">travel_explore</span></span>
+              <span class="tilt-pop w-12 h-12 rounded-xl flex items-center justify-center bg-secondary/10 text-secondary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">travel_explore</span></span>
               <h3 class="font-headline-md text-headline-md">Researcher</h3>
             </div>
             <p class="text-on-surface-variant">Searches the web and Wikipedia and reads pages you link, then answers with what it found. Pages on private or internal addresses are blocked.</p>
             <div class="flex flex-wrap gap-2 mt-auto"><span class="px-2 py-1 rounded bg-tint/5 text-on-surface-variant font-code text-xs">web search</span><span class="px-2 py-1 rounded bg-tint/5 text-on-surface-variant font-code text-xs">Wikipedia</span><span class="px-2 py-1 rounded bg-tint/5 text-on-surface-variant font-code text-xs">fetch page</span></div>
           </article>
-          <article class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
+          <article data-reveal class="tilt-card glass-card rounded-2xl p-6 flex flex-col gap-4">
             <div class="flex items-center gap-4">
-              <span class="w-12 h-12 rounded-xl flex items-center justify-center bg-tertiary/10 text-tertiary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">terminal</span></span>
+              <span class="tilt-pop w-12 h-12 rounded-xl flex items-center justify-center bg-tertiary/10 text-tertiary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">terminal</span></span>
               <h3 class="font-headline-md text-headline-md">Coder</h3>
             </div>
             <p class="text-on-surface-variant">Writes, explains and debugs code. Where Docker is available (a local install) it can run Python in a locked-down container: no network, 256 MB, 10 seconds. The hosted site has no Docker, so there it explains without running.</p>
@@ -52,15 +53,15 @@ export function render() {
       <section>
         <h3 class="flex items-center gap-2 font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant mb-6"><span class="material-symbols-outlined text-[20px]">forum</span>Memory</h3>
         <ul class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <li class="glass-card rounded-2xl p-6">
+          <li data-reveal class="glass-card rounded-2xl p-6">
             <h4 class="font-bold mb-2">Saved conversations</h4>
             <p class="text-on-surface-variant">Every chat is stored in your account. Open one from the chat sidebar to carry on where you left off.</p>
           </li>
-          <li class="glass-card rounded-2xl p-6">
+          <li data-reveal class="glass-card rounded-2xl p-6">
             <h4 class="font-bold mb-2">Recent context</h4>
             <p class="text-on-surface-variant">The last 20 messages of the conversation travel with each new question, so follow-ups like "and in Rust?" work.</p>
           </li>
-          <li class="glass-card rounded-2xl p-6">
+          <li data-reveal class="glass-card rounded-2xl p-6">
             <h4 class="font-bold mb-2">Summaries for long chats</h4>
             <p class="text-on-surface-variant">When a conversation gets long, older messages are condensed into a summary so the agent keeps the gist without losing the question it is working on.</p>
           </li>
@@ -83,8 +84,10 @@ export function init() {
   document.getElementById('agents-try')?.addEventListener('click', () => navigate('#/chat'));
   document.getElementById('agents-settings')?.addEventListener('click', () => navigate('#/settings'));
   const stopTilt = attachTilt(document.querySelector('main'));
+  const stopReveal = attachReveal(document.querySelector('main'));
   return () => {
     stopShell();
     stopTilt();
+    stopReveal();
   };
 }

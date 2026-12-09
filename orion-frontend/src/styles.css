@@ -156,9 +156,17 @@ body {
 }
 .mobile-nav-item[aria-current="page"] { color: rgb(var(--c-primary)); font-weight: 700; }
 
-/* Each page fades in. Opacity only: a transform here would break the fixed sidebar. */
+/* Each page fades in. Opacity only on the page's outer box: a transform there
+   would break the fixed sidebar. The <main> inside, which holds nothing fixed,
+   also swings forward from a little depth. Fill "backwards" only, so once it
+   lands no transform is left on it. */
 @keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes page-in-3d {
+  from { opacity: 0; transform: perspective(1400px) translate3d(0, 28px, -90px) rotateX(7deg); }
+  to { opacity: 1; transform: none; }
+}
 #app > * { animation: page-in 0.35s ease-out both; }
+#app main { animation: page-in-3d 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; transform-origin: 50% 0; }
 
 /* --- 3D planet on the empty chat (src/pages/chat.js welcomeHtml) --- */
 .orbit-scene {
@@ -205,7 +213,7 @@ body {
 .suggestion:hover { transform: translateY(-2px); }
 
 @media (prefers-reduced-motion: reduce) {
-  #app > *, .planet, .orbit-ring-a, .orbit-ring-b { animation: none; }
+  #app > *, #app main, .planet, .orbit-ring-a, .orbit-ring-b { animation: none; }
   .suggestion:hover { transform: none; }
 }
 
@@ -467,8 +475,64 @@ html.theme-changing, html.theme-changing * {
   background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(var(--c-tint) / 0.08), transparent 60%);
 }
 .tilt-card:hover::after { opacity: 1; }
+/* An icon marked .tilt-pop shifts further than its card, so it seems to float above it. */
+.tilt-card .tilt-pop {
+  transform: translate3d(calc(var(--ry, 0) * 1.3px), calc(var(--rx, 0) * -1.3px), 0);
+  transition: transform 0.25s ease-out, box-shadow 0.3s ease;
+}
+.tilt-card:hover .tilt-pop { box-shadow: 0 12px 26px -10px rgb(var(--c-primary) / 0.5); }
 @media (prefers-reduced-motion: reduce) {
-  .tilt-card { transition: none; }
+  .tilt-card, .tilt-card .tilt-pop { transition: none; }
+}
+
+/* --- Hero depth (src/utils/depth.js sets --px, --py and --scroll on #hero) --- */
+.hero-depth { --px: 0; --py: 0; --scroll: 0; }
+/* Zoomed in, the constellation outgrows its canvas: fade the bottom edge so it never ends on a hard line. */
+.hero-canvas {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+/* As you scroll away the hero tips back, sinks and fades. */
+.hero-content {
+  transform: perspective(1200px) translate3d(0, calc(var(--scroll) * 90px), calc(var(--scroll) * -260px)) rotateX(calc(var(--scroll) * 14deg));
+  transform-origin: 50% 100%;
+  opacity: calc(1 - var(--scroll) * 1.1);
+}
+/* Each layer drifts against the pointer by its own amount: nearer layers move more. */
+.hero-depth [data-depth] {
+  transform: translate3d(calc(var(--px) * var(--depth) * -1px), calc(var(--py) * var(--depth) * -1px), 0);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: hero-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+/* Only a start frame, and fill backwards: once it lands the parallax transform takes over. */
+@keyframes hero-in {
+  from { opacity: 0; transform: perspective(900px) translate3d(0, 46px, -220px) rotateX(28deg); }
+}
+.hero-depth [data-depth="1"] { --depth: 12; animation-delay: 0.05s; }
+.hero-depth [data-depth="2"] { --depth: 22; animation-delay: 0.3s; }
+.hero-depth [data-depth="3"] { --depth: 34; animation-delay: 0.15s; }
+.hero-depth [data-depth="4"] { --depth: 48; animation-delay: 0.45s; }
+
+/* --- Scroll reveal (src/utils/reveal.js): tipped back in depth until it scrolls into view.
+   After .tilt-card and .glass-card on purpose: same weight, so these win while revealing. --- */
+[data-reveal] {
+  opacity: 0;
+  transform: perspective(1000px) translate3d(0, 56px, -140px) rotateX(18deg);
+  transform-origin: 50% 100%;
+  transition: opacity 0.7s ease-out var(--reveal-delay, 0ms), transform 1s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+}
+[data-reveal].is-revealed { opacity: 1; transform: none; }
+
+/* --- Chat: new messages drop in from depth (src/pages/chat.js) --- */
+@keyframes msg-in {
+  from { opacity: 0; transform: perspective(900px) translate3d(0, 22px, -80px) rotateX(-18deg); }
+}
+.msg-in { animation: msg-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards; transform-origin: 50% 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-content, .hero-depth [data-depth] { transform: none; opacity: 1; animation: none; transition: none; }
+  [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .msg-in { animation: none; }
 }
 
 /* The API key box (Settings): a text field, so password managers leave it alone,

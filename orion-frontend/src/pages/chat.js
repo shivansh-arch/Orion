@@ -255,7 +255,7 @@ export function init() {
 
   // ---- Helpers ----
 
-  function appendMessage(role, content) {
+  function appendMessage(role, content, animate = true) {
     const isUser = role === 'user';
     const avatar = isUser
       ? '<span class="material-symbols-outlined text-on-surface-variant">person</span>'
@@ -268,7 +268,8 @@ export function init() {
     const body = isUser ? _escapeHtml(content) : renderMarkdown(content);
 
     const el = document.createElement('div');
-    el.className = 'flex gap-6 max-w-4xl mx-auto items-start';
+    // New messages drop in from depth (styles.css .msg-in); history loads flat.
+    el.className = 'flex gap-6 max-w-4xl mx-auto items-start' + (animate ? ' msg-in' : '');
     el.innerHTML =
       '<div class="w-10 h-10 rounded-lg ' + avatarClass + ' flex-shrink-0 flex items-center justify-center overflow-hidden">' + avatar + '</div>' +
       '<div class="flex-1 space-y-2 min-w-0">' +
@@ -283,7 +284,7 @@ export function init() {
     const id = 'loading-' + Date.now();
     const el = document.createElement('div');
     el.id = id;
-    el.className = 'flex gap-6 max-w-4xl mx-auto items-start';
+    el.className = 'flex gap-6 max-w-4xl mx-auto items-start msg-in';
     el.innerHTML =
       '<div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 ai-glow flex-shrink-0 flex items-center justify-center">' +
         '<span class="material-symbols-outlined text-primary animate-spin">progress_activity</span>' +
@@ -364,7 +365,7 @@ export function init() {
       chatMessages.innerHTML = '';
       const conv = conversations.find(c => c._id === id);
       conversationTitle.textContent = conv?.title || 'Conversation';
-      messages.forEach(msg => appendMessage(msg.role, msg.content));
+      messages.forEach(msg => appendMessage(msg.role, msg.content, false));
       resetReasoningPanel();
       chatInput.focus();
     } catch (err) {

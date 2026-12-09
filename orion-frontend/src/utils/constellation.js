@@ -2,8 +2,9 @@ import { canvasLoop } from './canvasLoop.js';
 
 // The homepage's 3D Orion: the real constellation, placed by each star's sky
 // position and distance from Earth, drawn on a 2D canvas with a hand-written
-// perspective projection (no WebGL, no library). It sways slowly and leans
-// towards the pointer; canvasLoop.js handles reduced motion, hidden tabs and
+// perspective projection (no WebGL, no library). It sways slowly, leans
+// towards the pointer, and spins up and rushes at you as you scroll past;
+// canvasLoop.js handles reduced motion, hidden tabs and
 // cleanup.
 
 // Right ascension in hours, declination in degrees, distance in light-years,
@@ -89,25 +90,35 @@ function backgroundStars(count) {
   });
 }
 
+// Scrolling past the hero (0 at the top, 1 one screen down): the figure grows
+// as if the camera flies into it, turns by up to half a turn, and fades.
+// Zooming the scale, not moving the camera, so no star can pass behind it.
+export function flyThrough(scroll) {
+  const t = Math.min(1, Math.max(0, scroll));
+  const eased = t * t * (3 - 2 * t); // smoothstep: gentle at both ends
+  return { zoom: 1 + eased * 1.4, spin: eased * Math.PI * 0.5, fade: 1 - eased * 0.85 };
+}
 
 export function startConstellation(canvas, env = {}) {
   const model = starModel(ORION);
   const field = backgroundStars(220);
+  const win = env.win || (typeof window === 'undefined' ? null : window);
 
   return canvasLoop(canvas, (ctx, { width, height, time, lean, reduced, colour }) => {
     const tint = colour('tint', '255, 255, 255');
     const primary = colour('primary', '192, 193, 255');
     const secondary = colour('secondary', '93, 230, 255');
 
-    const fade = reduced ? 1 : Math.min(1, time / 1200);
-    const yaw = (reduced ? 0.35 : Math.sin(time * 0.00015) * 0.55) + lean.x * 0.7;
-    const pitch = (reduced ? -0.08 : Math.sin(time * 0.0001) * 0.12) + lean.y * 0.35;
+    const fly = flyThrough(reduced || !height ? 0 : (win?.scrollY || 0) / height);
+    const fade = (reduced ? 1 : Math.min(1, time / 1200)) * fly.fade;
+    const yaw = (reduced ? 0.35 : Math.sin(time * 0.00015) * 0.55) + lean.x * 0.7 + fly.spin;
+    const pitch = (reduced ? -0.08 : Math.sin(time * 0.0001) * 0.12) + lean.y * 0.35 - fly.spin * 0.25;
     // Wide screens: the figure stands in the right half, beside the text.
     // Narrow ones: centred and fainter, behind the text.
     const wide = width >= 1024;
     const view = {
       width, height, distance: 3,
-      scale: Math.min(wide ? width * 0.5 : width, height) * 0.4,
+      scale: Math.min(wide ? width * 0.5 : width, height) * 0.4 * fly.zoom,
       cx: wide ? width * 0.74 : width / 2,
       cy: height / 2,
     };
